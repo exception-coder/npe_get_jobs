@@ -25,7 +25,7 @@ import getjobs.modules.recruitment.domain.RecruitmentPlatformId;
 @Component
 @EnableConfigurationProperties(PatchrightProperties.class)
 public class PatchrightBrowserClient implements BrowserAutomationPort {
-    private static final String REQUIRED_API_REVISION = "2026-12-08-search-stop-v12";
+    private static final String REQUIRED_API_REVISION = "2026-12-14-session-restore-v14";
     private static final Duration DEFAULT_REQUEST_TIMEOUT = Duration.ofSeconds(45);
     private static final Duration ACTION_REQUEST_TIMEOUT = Duration.ofMinutes(10);
 
@@ -53,6 +53,21 @@ public class PatchrightBrowserClient implements BrowserAutomationPort {
     public BrowserSession openSession(OpenBrowserSessionCommand command) {
         requireCompatibleSidecar();
         return post("/v1/sessions", command, BrowserSession.class, DEFAULT_REQUEST_TIMEOUT);
+    }
+
+    @Override
+    public ExistingBrowserSession currentSession(RecruitmentPlatformId platformId) {
+        requireCompatibleSidecar();
+        var request = HttpRequest.newBuilder(resolve("/v1/sessions/current?platformId=" + platformId.value()))
+                .GET().timeout(Duration.ofSeconds(12)).build();
+        return exchange(request, ExistingBrowserSession.class);
+    }
+
+    @Override
+    public ExistingBrowserSession restoreCachedSession(RecruitmentPlatformId platformId) {
+        requireCompatibleSidecar();
+        return post("/v1/sessions/restore", Map.of("platformId", platformId.value()),
+                ExistingBrowserSession.class, Duration.ofSeconds(60));
     }
 
     @Override

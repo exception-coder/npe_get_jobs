@@ -1,6 +1,7 @@
 package getjobs.controller;
 
 import getjobs.repository.entity.JobEntity;
+import getjobs.repository.JobRepository.LedgerFilter;
 import getjobs.modules.getjobs.service.JobService;
 import org.springframework.data.domain.Page;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -12,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
+import java.math.BigDecimal;
 
 @RestController
 @RequestMapping("/api/jobs")
@@ -29,10 +31,19 @@ public class JobController {
             @RequestParam(value = "status", required = false) Integer status,
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "contactedOnly", defaultValue = "false") boolean contactedOnly,
+            @RequestParam(defaultValue = "false") boolean uncontactedOnly,
+            @RequestParam(required = false) String city,
+            @RequestParam(required = false) String experience,
+            @RequestParam(required = false) String degree,
+            @RequestParam(required = false) String industry,
+            @RequestParam(required = false) BigDecimal minSalary,
+            @RequestParam(required = false) BigDecimal maxSalary,
             @RequestParam(value = "page", defaultValue = "0") int page,
             @RequestParam(value = "size", defaultValue = "10") int size) {
 
-        return jobService.search(platform, status, keyword, page, size, contactedOnly);
+        var filter = new LedgerFilter(platform, status, keyword, contactedOnly, uncontactedOnly,
+                city, experience, degree, industry);
+        return jobService.search(filter, page, size, minSalary, maxSalary);
     }
 
     /**

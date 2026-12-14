@@ -1,8 +1,8 @@
 <template>
   <section class="auto-delivery" aria-labelledby="auto-delivery-title">
-    <h3 id="auto-delivery-title">自动投递未处理岗位</h3>
+    <h3 id="auto-delivery-title">自动投递待投递岗位</h3>
     <p>{{ activeGoal ? `使用已确认意向 #${activeGoal.id}：${activeGoal.summary}` : '请先确认求职意向，再启动自动投递。' }}</p>
-    <p>处理岗位库中尚未投递的岗位，不限制采集日期；按当前已确认意向匹配，明确不符合的岗位会跳过。</p>
+    <p>按已确认意向判断该来源的待投递岗位。列表筛选只影响当前显示。</p>
     <form @submit.prevent="start">
       <fieldset :disabled="running || pending">
         <label>自动打招呼文字<textarea v-model="greeting" required maxlength="500" rows="3" placeholder="请编辑本次统一发送的介绍与沟通意愿，最多500字" /></label>
@@ -42,6 +42,7 @@ import AutoDeliveryOutcomeGroup from './AutoDeliveryOutcomeGroup.vue';
 const GREETING_STORAGE_KEY = 'career-flow:auto-delivery-greeting';
 const DECISION_GUIDANCE_STORAGE_KEY = 'career-flow:auto-delivery-decision-guidance';
 const props = defineProps<{ platform: string }>();
+const emit = defineEmits<{ settled: [] }>();
 const greeting = ref(loadSavedGreeting());
 const decisionGuidance = ref(loadSavedDecisionGuidance());
 const sendImage = ref(false);
@@ -78,7 +79,9 @@ watch(decisionGuidance, value => {
 });
 async function refresh() {
   try {
-    progress.value = await loadAutoDelivery();
+    const next = await loadAutoDelivery();
+    if (running.value && next.status !== 'RUNNING') emit('settled');
+    progress.value = next;
     const goal = await loadActiveRecruitmentGoal();
     if (goal?.id !== activeGoal.value?.id) consent.value = false;
     activeGoal.value = goal;
@@ -106,17 +109,17 @@ onBeforeUnmount(() => { disposed = true; clearTimeout(timer); });
 <style scoped>
 .auto-delivery { text-align: left; margin-top: var(--space-6); padding-block: var(--space-5); border-block: 1px solid var(--line); }
 h3 { font-size: 18px; color: var(--ink-strong); }
-p { font-size: 12px; line-height: 1.6; color: var(--ink-muted); }
+p { font-size: var(--meta-size); line-height: 1.6; color: var(--ink-muted); }
 fieldset { display: grid; gap: 14px; padding: 0; border: 0; min-width: 0; }
-label { display: grid; gap: 8px; font-size: 13px; }
+label { display: grid; gap: 8px; font-size: var(--meta-size); }
 textarea, input:not([type=checkbox]) { width: 100%; min-width: 0; padding: 10px; background: var(--surface); color: var(--ink); border: 1px solid var(--line-strong); border-radius: var(--radius-control); }
-label small { color: var(--ink-muted); font-size: 11px; line-height: 1.5; }
+label small { color: var(--ink-muted); font-size: var(--meta-size); line-height: 1.5; }
 .check { display: flex; align-items: center; }
-button { justify-self: start; border: 1px solid var(--line); padding: 10px 14px; border-radius: var(--radius-control); background: var(--ink-strong); color: var(--surface); cursor: pointer; }
+button { justify-self: start; border: 1px solid var(--line); padding: 10px 14px; border-radius: var(--radius-control); background: var(--accent); color: var(--surface); cursor: pointer; }
 button:disabled { opacity: .5; cursor: not-allowed; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 [role=alert] { color: var(--danger); }
 .delivery-results { margin-top: 12px; border: 1px solid var(--line); border-radius: var(--radius-control); padding: 10px 12px; }
-.delivery-results summary { cursor: pointer; color: var(--ink-strong); font-size: 12px; font-weight: 700; }
+.delivery-results summary { cursor: pointer; color: var(--ink-strong); font-size: var(--meta-size); font-weight: 700; }
 .result-groups { max-height: min(58vh, 620px); overflow: auto; margin-top: 8px; padding-inline: 2px; }
 </style>

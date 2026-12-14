@@ -6,6 +6,10 @@ server:
     min-response-size: 2048
 
 spring:
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
   config:
     import:
       - optional:file:.env[.properties]

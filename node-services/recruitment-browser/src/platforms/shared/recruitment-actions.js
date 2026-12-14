@@ -40,6 +40,7 @@ export const createRecruitmentActions = (definition) => {
 
   const actions = {
     async sessionStatus({ page }) {
+      if (definition.sessionStatus) return definition.sessionStatus(page);
       const authenticated = await definition.authenticated(page).catch(() => false);
       return {
         authenticated,

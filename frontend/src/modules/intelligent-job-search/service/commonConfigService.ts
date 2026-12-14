@@ -162,8 +162,8 @@ export const useCommonConfigService = (state: CommonConfigState, snackbar: Snack
       snapshotForm();
       console.log('[CommonConfig] 配置加载完成');
     } catch (error) {
-      console.error('[CommonConfig] 加载公共配置失败', error);
-      snackbar.show({ message: '加载公共配置失败', color: 'error' });
+      console.error('[CommonConfig] 加载个人配置失败', error);
+      snackbar.show({ message: '加载个人配置失败', color: 'error' });
     } finally {
       console.log('[CommonConfig] 设置 loading = false');
       state.loading = false;
@@ -228,7 +228,7 @@ export const useCommonConfigService = (state: CommonConfigState, snackbar: Snack
       const payload = buildPayload();
       await saveCommonConfig(payload);
       await updateCandidateIntroduction(state.form.selfIntroduction);
-      snackbar.show({ message: '求职资产已保存', color: 'success' });
+      snackbar.show({ message: '个人配置已保存', color: 'success' });
       snapshotForm();
     } catch (error) {
       console.error('保存公共配置失败', error);

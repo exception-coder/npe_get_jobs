@@ -16,12 +16,12 @@ export const vuetify = createVuetify({
       light: {
         dark: false,
         colors: {
-          primary: '#1a73e8',
-          secondary: '#5f6368',
-          success: '#34a853',
-          warning: '#fbbc04',
-          error: '#ea4335',
-          info: '#4285f4',
+          primary: '#4565c8',
+          secondary: '#475467',
+          success: '#15734f',
+          warning: '#915506',
+          error: '#bb302b',
+          info: '#4565c8',
         },
       },
     },

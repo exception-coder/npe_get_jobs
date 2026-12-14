@@ -3,6 +3,7 @@
     v-model="isVisible"
     :timeout="timeout"
     :color="color"
+    :close-on-back="false"
     location="bottom right"
   >
     {{ message }}

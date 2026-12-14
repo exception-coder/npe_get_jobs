@@ -6,7 +6,7 @@ import { platformRegistry } from './platforms/index.js';
 
 const host = '127.0.0.1';
 const port = Number(process.env.NPE_PATCHRIGHT_PORT || 17321);
-const apiRevision = '2026-12-08-search-stop-v12';
+const apiRevision = '2026-12-14-session-restore-v14';
 const serviceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const sessions = new BrowserSessionRegistry({
   profileRoot: process.env.NPE_BROWSER_PROFILE_ROOT || resolve(serviceRoot, '.profiles'),
@@ -38,6 +38,16 @@ const server = http.createServer(async (request, response) => {
     if (request.method === 'POST' && request.url === '/v1/sessions') {
       const body = await readJson(request);
       send(response, 201, await sessions.open(body));
+      return;
+    }
+    if (request.method === 'POST' && request.url === '/v1/sessions/restore') {
+      const { platformId } = await readJson(request);
+      send(response, 200, await sessions.restoreCached(platformId));
+      return;
+    }
+    const url = new URL(request.url || '/', `http://${host}`);
+    if (request.method === 'GET' && url.pathname === '/v1/sessions/current') {
+      send(response, 200, await sessions.current(url.searchParams.get('platformId')));
       return;
     }
     if (request.method === 'GET' && request.url?.startsWith('/v1/sessions/')) {

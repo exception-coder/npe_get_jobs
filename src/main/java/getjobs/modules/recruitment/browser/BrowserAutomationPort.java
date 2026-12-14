@@ -10,6 +10,10 @@ public interface BrowserAutomationPort {
 
     BrowserSession openSession(OpenBrowserSessionCommand command);
 
+    ExistingBrowserSession currentSession(RecruitmentPlatformId platformId);
+
+    ExistingBrowserSession restoreCachedSession(RecruitmentPlatformId platformId);
+
     BrowserSessionStatus sessionStatus(RecruitmentPlatformId platformId, String sessionId);
 
     BrowserJobDiscoveryResult discoverJobs(DiscoverBrowserJobsCommand command);

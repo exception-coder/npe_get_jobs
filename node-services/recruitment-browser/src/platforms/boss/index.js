@@ -107,6 +107,24 @@ const jobCards = async (page) => {
   return page.locator('ul.rec-job-list li.job-card-box, .job-list-container li.job-card-box');
 };
 
+const observeSession = async (page) => {
+  const loginEntry = page.locator(LOGIN_SELECTOR).first();
+  const authenticatedEntry = page.locator(AUTHENTICATED_SELECTOR).first();
+  if (typeof loginEntry.waitFor === 'function' && typeof authenticatedEntry.waitFor === 'function') {
+    await Promise.race([
+      loginEntry.waitFor({ state: 'visible', timeout: SESSION_MARKER_TIMEOUT }),
+      authenticatedEntry.waitFor({ state: 'visible', timeout: SESSION_MARKER_TIMEOUT }),
+    ]).catch(() => null);
+  }
+  if (await loginEntry.isVisible().catch(() => false)) return 'login';
+  if (await authenticatedEntry.isVisible().catch(() => false)) return 'authenticated';
+  const pathname = new URL(page.url()).pathname;
+  if (typeof page.getByText === 'function' &&
+      await page.getByText('工作经历', { exact: true }).first().isVisible().catch(() => false) &&
+      await page.getByText(/^\d+\s*[/／]\s*\d+$/).first().isVisible().catch(() => false)) return 'guide';
+  return /^\/web\/user\/?$/.test(pathname) ? 'login' : 'unknown';
+};
+
 const definition = {
   card: 'li.job-card-wrapper, ul.rec-job-list li.job-card-box, .job-list-container li.job-card-box',
   fields: {
@@ -125,18 +143,12 @@ const definition = {
     experience: filters.experience, degree: filters.degree, scale: filters.scale,
     industry: filters.industry, stage: filters.stage,
   }),
-  authenticated: async (page) => {
-    const loginEntry = page.locator(LOGIN_SELECTOR).first();
-    const authenticatedEntry = page.locator(AUTHENTICATED_SELECTOR).first();
-    if (typeof loginEntry.waitFor === 'function' && typeof authenticatedEntry.waitFor === 'function') {
-      await Promise.race([
-        loginEntry.waitFor({ state: 'visible', timeout: SESSION_MARKER_TIMEOUT }),
-        authenticatedEntry.waitFor({ state: 'visible', timeout: SESSION_MARKER_TIMEOUT }),
-      ]).catch(() => null);
-    }
-    if (await loginEntry.isVisible().catch(() => false)) return false;
-    if (await authenticatedEntry.isVisible().catch(() => false)) return true;
-    return false;
+  authenticated: async (page) => (await observeSession(page)) === 'authenticated',
+  sessionStatus: async (page) => {
+    const observation = await observeSession(page);
+    const actions = { login: 'OPEN_LOGIN_SESSION', authenticated: null,
+      guide: 'COMPLETE_PLATFORM_GUIDE', unknown: 'CHECK_PLATFORM_WINDOW' };
+    return { authenticated: observation === 'authenticated', currentUrl: page.url(), recoveryAction: actions[observation] };
   },
   searchJobs: async (page, input, { state }) => {
     if (!(await definition.authenticated(page))) throw new Error('AUTHENTICATION_REQUIRED');
@@ -292,4 +304,5 @@ export async function fillBossDraft(editor, platformJobId, greeting) {
   }
 }
 
-export default { id: 'boss', hosts: ['zhipin.com'], capabilities: ['session', 'discover', 'contact'], actions: createRecruitmentActions(definition) };
+export default { id: 'boss', hosts: ['zhipin.com'], resumeUrl: 'https://www.zhipin.com/web/geek/jobs',
+  capabilities: ['session', 'discover', 'contact'], actions: createRecruitmentActions(definition) };
