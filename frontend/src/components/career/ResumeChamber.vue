@@ -10,19 +10,21 @@
     @drop.prevent="onDrop"
   >
     <div class="chamber-stage" ref="shellEl">
-      <!-- Real Three.js Luxury Industrial 3D Quartz-Glass Chamber -->
-      <div ref="chamberCanvasHost" class="chamber-canvas" aria-hidden="true" />
+      <!-- Real Three.js Luxury Industrial 3D Quartz-Glass Chamber (fades in smoothly after 1st painted GPU frame) -->
+      <div ref="chamberCanvasHost" class="chamber-canvas" :class="{ ready: webglReady }" aria-hidden="true" />
 
       <!-- Volumetric emerald floor caustic projection under pedestal -->
       <div class="chamber-floor-caustic" :class="{ intense: isParsingOrOptimizing || isDragging }" aria-hidden="true" />
 
-      <!-- Fallback silhouette only if WebGL is unavailable -->
-      <div v-if="!webglReady" class="chamber-fallback-glass" aria-hidden="true">
+      <!-- High-fidelity CSS 3D Glass Chamber Placeholder (visible immediately at 0ms, cross-fades out once WebGL paints) -->
+      <div class="chamber-fallback-glass" :class="{ hidden: webglReady }" aria-hidden="true">
         <div class="cap-top"><span class="plasma-ring" /></div>
         <div class="glass-body">
+          <div class="fallback-beam" />
           <div class="floating-doc">
             <span class="doc-badge">PDF</span>
             <strong>{{ displayFileName }}</strong>
+            <span class="doc-lines"><i /><i /></span>
           </div>
         </div>
         <div class="cap-bottom"><span class="plasma-ring" /></div>
@@ -887,8 +889,6 @@ function initChamber3D() {
     );
     chamberRoot.add(outerGlass);
 
-    webglReady.value = true;
-
     resizeObserver = new ResizeObserver(() => {
       if (!renderer || !camera || !chamberCanvasHost.value) return;
       const w = Math.max(chamberCanvasHost.value.clientWidth, 220);
@@ -898,6 +898,12 @@ function initChamber3D() {
       renderer.setSize(w, h);
     });
     resizeObserver.observe(chamberCanvasHost.value);
+
+    // Render 1st GPU frame before revealing canvas & cross-fading out CSS placeholder
+    renderer.render(scene, camera);
+    window.requestAnimationFrame(() => {
+      webglReady.value = true;
+    });
 
     animateChamber();
   } catch {
@@ -1069,6 +1075,12 @@ onBeforeUnmount(() => {
   inset: -18px -26px -14px;
   z-index: 1;
   pointer-events: none;
+  opacity: 0;
+  transition: opacity 280ms ease;
+}
+
+.chamber-canvas.ready {
+  opacity: 1;
 }
 
 .chamber-canvas :deep(canvas) {
@@ -1115,48 +1127,88 @@ onBeforeUnmount(() => {
 
 .chamber-fallback-glass {
   position: absolute;
-  inset: 20px 32px 24px;
+  inset: 24px 36px 26px;
   z-index: 1;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  border-radius: 28px;
-  border: 1.5px solid rgb(255 255 255 / 80%);
-  background: linear-gradient(135deg, rgb(255 255 255 / 35%), rgb(216 247 233 / 24%));
+  border-radius: 30px;
+  border: 1.5px solid rgb(255 255 255 / 88%);
+  background: linear-gradient(160deg, rgb(255 255 255 / 42%) 0%, rgb(196 248 225 / 32%) 50%, rgb(220 234 236 / 38%) 100%);
+  box-shadow:
+    inset 0 0 32px rgb(0 218 128 / 20%),
+    0 24px 48px rgb(16 42 48 / 10%);
   overflow: hidden;
   pointer-events: none;
+  opacity: 1;
+  transition: opacity 320ms ease;
+}
+
+.chamber-fallback-glass.hidden {
+  opacity: 0;
 }
 
 .cap-top,
 .cap-bottom {
-  height: 38px;
-  background: linear-gradient(90deg, #c2d1d3 0%, #f8fbfc 36%, #dce6e8 68%, #b3c4c7 100%);
+  height: 44px;
+  background: linear-gradient(90deg, #b8c9cc 0%, #f5f9fa 34%, #d7e4e6 68%, #aebfc2 100%);
   display: grid;
   place-items: center;
+  border-bottom: 2px solid rgb(0 232 135 / 45%);
+}
+
+.cap-bottom {
+  border-bottom: 0;
+  border-top: 2px solid rgb(0 232 135 / 45%);
 }
 
 .plasma-ring {
-  width: 56%;
-  height: 10px;
+  width: 58%;
+  height: 11px;
   border-radius: 999px;
-  background: radial-gradient(circle, #b0ffe0 0%, #00c875 65%, transparent 100%);
+  background: radial-gradient(circle, #e2fff3 0%, #00e082 55%, transparent 100%);
+  box-shadow: 0 0 18px rgb(0 220 130 / 60%);
 }
 
 .glass-body {
+  position: relative;
   flex: 1;
   display: grid;
   place-items: center;
 }
 
+.fallback-beam {
+  position: absolute;
+  inset: 0 18%;
+  background: linear-gradient(180deg, rgb(0 224 130 / 22%) 0%, rgb(0 224 130 / 4%) 50%, rgb(0 224 130 / 20%) 100%);
+}
+
 .floating-doc {
-  width: 112px;
-  padding: 18px 12px;
-  border-radius: 16px;
-  background: #ffffff;
-  box-shadow: 0 12px 26px rgb(16 42 48 / 14%);
+  position: relative;
+  z-index: 1;
+  width: 132px;
+  padding: 22px 14px;
+  border-radius: 18px;
+  background: linear-gradient(160deg, #ffffff 0%, #e7f8f0 100%);
+  border: 1px solid rgb(0 200 117 / 22%);
+  box-shadow: 0 14px 30px rgb(16 42 48 / 12%);
   display: grid;
   justify-items: center;
-  gap: 8px;
+  gap: 9px;
+  transform: perspective(600px) rotateY(14deg);
+}
+
+.doc-lines {
+  display: grid;
+  gap: 5px;
+  width: 74%;
+}
+
+.doc-lines i {
+  display: block;
+  height: 4px;
+  border-radius: 999px;
+  background: rgb(16 42 48 / 14%);
 }
 
 .doc-badge {

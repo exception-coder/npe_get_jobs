@@ -428,23 +428,14 @@ onMounted(() => {
   window.addEventListener('click', onDocumentClick);
 
   if (!store.reducedMotion) {
-    // Choreographed editorial entrance cascade on first load
-    gsap.from('.hero-launch', {
-      opacity: 0,
-      y: -16,
-      duration: 0.72,
-      ease: 'expo.out',
-      clearProps: 'transform,opacity',
-    });
+    // Keep all 4 modules immediately visible (opacity: 1) from frame 0 — only subtle tactile settle
     gsap.from('.onboarding-grid > *', {
-      opacity: 0,
-      y: 26,
-      scale: 0.96,
-      duration: 0.85,
-      stagger: 0.09,
-      delay: 0.1,
-      ease: 'expo.out',
-      clearProps: 'transform,opacity',
+      y: 10,
+      scale: 0.985,
+      duration: 0.44,
+      stagger: 0.04,
+      ease: 'power2.out',
+      clearProps: 'transform',
     });
   }
 });

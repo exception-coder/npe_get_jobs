@@ -1,8 +1,9 @@
 <template>
   <div class="robot-stage" :class="mood" aria-hidden="true">
-    <div ref="hostEl" class="robot-canvas" />
-    <!-- Crisp fallback only when WebGL is unavailable -->
-    <div v-if="!webglReady" class="robot-fallback">
+    <div ref="hostEl" class="robot-canvas" :class="{ ready: webglReady }" />
+    <!-- Smooth instant placeholder until 1st WebGL frame renders -->
+    <div class="robot-fallback" :class="{ hidden: webglReady }">
+      <div class="fb-orbit" />
       <div class="fb-body">
         <div class="fb-visor"><span /><span /></div>
       </div>
@@ -251,7 +252,11 @@ function initRobot3D() {
     ribbonGroup.add(createSwirlRibbon(1.32, 0.12, -0.85, '#e8fff5'));
     scene.add(ribbonGroup);
 
-    webglReady.value = true;
+    // Paint 1st GPU frame before cross-fading from CSS placeholder
+    renderer.render(scene, camera);
+    window.requestAnimationFrame(() => {
+      webglReady.value = true;
+    });
     animateRobot();
   } catch {
     webglReady.value = false;
@@ -332,6 +337,12 @@ onBeforeUnmount(() => {
   width: 164px;
   height: 132px;
   margin-top: -6px;
+  opacity: 0;
+  transition: opacity 260ms ease;
+}
+
+.robot-canvas.ready {
+  opacity: 1;
 }
 
 .robot-canvas :deep(canvas) {
@@ -345,6 +356,22 @@ onBeforeUnmount(() => {
   inset: 0;
   display: grid;
   place-items: center;
+  opacity: 1;
+  transition: opacity 280ms ease;
+  pointer-events: none;
+}
+
+.robot-fallback.hidden {
+  opacity: 0;
+}
+
+.fb-orbit {
+  position: absolute;
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  border: 2px solid rgb(0 200 117 / 24%);
+  border-top-color: #00d27b;
 }
 
 .fb-body {

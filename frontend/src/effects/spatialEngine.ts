@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { EffectSignalType, PerformanceTier, WorkspacePhase } from '@/stores/careerWorkspace';
 
 export interface SpatialEngineState {
@@ -355,15 +354,14 @@ export class SpatialVisualEngine {
       this.container.appendChild(renderer.domElement);
 
       const scene = new THREE.Scene();
-      const pmrem = new THREE.PMREMGenerator(renderer);
-      this.envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
-      scene.environment = this.envRT.texture;
-      pmrem.dispose();
 
       const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 100);
       camera.position.set(0, 0.28, 9.4);
 
-      const key = new THREE.DirectionalLight(0xffffff, 1.8);
+      const ambient = new THREE.AmbientLight(0xeef9f5, 1.4);
+      scene.add(ambient);
+
+      const key = new THREE.DirectionalLight(0xffffff, 1.9);
       key.position.set(4, 6, 6);
       scene.add(key);
 

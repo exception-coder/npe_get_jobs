@@ -1,13 +1,85 @@
 <!DOCTYPE html>
-<html lang="zh-CN" style="background: linear-gradient(180deg, #f3f7f8 0%, #eaf1f3 50%, #dce8e8 100%); min-height: 100%;">
+<html lang="zh-CN" style="background: linear-gradient(180deg, #eff5f7 0%, #e4eef1 52%, #d4e3e6 100%); min-height: 100%;">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <title>NextMe AI · 智能求职空间</title>
+    <style>
+      .boot-splash {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 18px;
+        background:
+          radial-gradient(ellipse 46% 42% at 50% 48%, rgba(206, 248, 230, 0.72) 0%, rgba(243, 247, 248, 0) 70%),
+          linear-gradient(180deg, #eff5f7 0%, #e4eef1 52%, #d4e3e6 100%);
+        font-family: Inter, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+        color: #102a30;
+      }
+      .boot-orb {
+        position: relative;
+        width: 78px;
+        height: 78px;
+        border-radius: 50%;
+        background: linear-gradient(150deg, rgba(255, 255, 255, 0.94), rgba(216, 247, 233, 0.8));
+        border: 1.5px solid rgba(255, 255, 255, 0.95);
+        box-shadow: 0 20px 44px rgba(0, 180, 105, 0.2), 0 0 36px rgba(0, 200, 117, 0.18);
+        display: grid;
+        place-items: center;
+      }
+      .boot-ring {
+        position: absolute;
+        inset: -8px;
+        border-radius: 50%;
+        border: 2px solid rgba(0, 200, 117, 0.18);
+        border-top-color: #00c875;
+        animation: boot-spin 1.1s linear infinite;
+      }
+      .boot-brand {
+        font-size: 20px;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+      }
+      .boot-brand b {
+        color: #00a862;
+      }
+      .boot-tip {
+        font-size: 12.5px;
+        color: #536f74;
+        letter-spacing: 0.02em;
+      }
+      @keyframes boot-spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+    </style>
   </head>
   <body style="margin: 0; background: transparent;">
-    <div id="app"></div>
+    <div id="app">
+      <div class="boot-splash" role="status" aria-label="正在加载 NextMe AI 空间">
+        <div class="boot-orb">
+          <span class="boot-ring"></span>
+          <svg width="36" height="28" viewBox="0 0 36 28" fill="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="boot-g" x1="0" y1="0" x2="36" y2="28" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#4DF2AB" />
+                <stop offset="55%" stop-color="#00C875" />
+                <stop offset="100%" stop-color="#008C50" />
+              </linearGradient>
+            </defs>
+            <path d="M4 21C4 12.2 9.4 6 15.8 6C20.5 6 22.8 11.4 25.4 16.5C27.1 19.8 29.3 21.5 32 21.5" stroke="url(#boot-g)" stroke-width="6.2" stroke-linecap="round" />
+            <circle cx="9" cy="19.5" r="4.5" fill="#7BFAC4" />
+          </svg>
+        </div>
+        <div class="boot-brand">NextMe <b>AI</b></div>
+        <div class="boot-tip">正在唤醒 3D 智能求职空间…</div>
+      </div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
