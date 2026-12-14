@@ -151,8 +151,8 @@ const SPARK_FRAGMENT_SHADER = /* glsl */ `
   }
 `;
 
-// Double-ring prismatic supernova wave shader
-const WAVE_VERTEX_SHADER = /* glsl */ `
+// Aspect-corrected delicate anamorphic prism flare (replaces stretched oval shockwave)
+const FLARE_VERTEX_SHADER = /* glsl */ `
   varying vec2 vUv;
   void main() {
     vUv = uv;
@@ -160,24 +160,92 @@ const WAVE_VERTEX_SHADER = /* glsl */ `
   }
 `;
 
-const WAVE_FRAGMENT_SHADER = /* glsl */ `
-  uniform float uWaveProgress;
-  uniform float uWaveOpacity;
-  uniform vec3 uColor;
+const FLARE_FRAGMENT_SHADER = /* glsl */ `
+  uniform float uFlareProgress;
+  uniform float uFlareOpacity;
   varying vec2 vUv;
 
   void main() {
-    vec2 centered = (vUv - 0.5) * 2.0;
-    float dist = length(centered);
-    float r1 = uWaveProgress * 1.32;
-    float r2 = max(0.0, uWaveProgress - 0.14) * 1.25;
-    float ring1 = smoothstep(0.10, 0.0, abs(dist - r1));
-    float ring2 = smoothstep(0.07, 0.0, abs(dist - r2)) * 0.62;
-    float halo = smoothstep(0.36, 0.0, abs(dist - r1)) * 0.32;
-    float alpha = (ring1 * 0.88 + ring2 + halo) * uWaveOpacity * (1.0 - smoothstep(0.68, 1.0, uWaveProgress));
-    if (alpha < 0.002) discard;
-    vec3 col = mix(uColor, vec3(0.92, 1.0, 0.96), clamp(ring1 * 0.6 + ring2 * 0.4, 0.0, 1.0));
-    gl_FragColor = vec4(col, alpha);
+    // True 1:1 square UV so geometry is never distorted into an oval
+    vec2 p = (vUv - 0.5) * 2.0;
+    float d = length(p);
+
+    // Smooth artistic fade envelope: crisp bloom in, silky long tail out
+    float env = sin(clamp(uFlareProgress, 0.0, 1.0) * 3.14159265);
+    float tail = pow(1.0 - clamp(uFlareProgress, 0.0, 1.0), 1.5);
+    float scale = 0.55 + uFlareProgress * 0.95;
+    vec2 sp = p / max(scale, 0.1);
+
+    // Delicate 4-point optical prism star flare + soft diagonal shimmer + subtle mint aura
+    float hRay = exp(-abs(sp.y) * 22.0) * exp(-abs(sp.x) * 2.6);
+    float vRay = exp(-abs(sp.x) * 24.0) * exp(-abs(sp.y) * 3.4);
+    vec2 diag = vec2(sp.x + sp.y, sp.x - sp.y) * 0.7071;
+    float dRay = (exp(-abs(diag.x) * 26.0) * exp(-abs(diag.y) * 4.8)
+                + exp(-abs(diag.y) * 26.0) * exp(-abs(diag.x) * 4.8)) * 0.42;
+
+    float coreBloom = exp(-dot(sp, sp) * 6.5) * 0.75;
+    float softAura = exp(-d * 3.2) * 0.24 * tail;
+
+    float energy = (hRay * 0.85 + vRay * 0.72 + dRay + coreBloom + softAura) * env * uFlareOpacity;
+    if (energy < 0.004) discard;
+
+    vec3 col = mix(vec3(0.0, 0.84, 0.52), vec3(0.76, 1.0, 0.92), clamp(coreBloom + hRay * 0.5, 0.0, 1.0));
+    col = mix(col, vec3(1.0), clamp(coreBloom * 0.9 + (hRay * vRay) * 0.8, 0.0, 1.0));
+
+    gl_FragColor = vec4(col, clamp(energy, 0.0, 0.92));
+  }
+`;
+
+// Zero-gravity crystalline stardust fountain bursting gently on resume completion
+const FOUNTAIN_VERTEX_SHADER = /* glsl */ `
+  uniform float uProgress;
+  uniform float uPixelRatio;
+
+  attribute vec3 aVelocity;
+  attribute float aSize;
+  attribute float aSeed;
+
+  varying float vAlpha;
+  varying float vSeed;
+
+  void main() {
+    float t = clamp(uProgress, 0.0, 1.0);
+    // Ease-out radial bloom + gentle buoyant upward float like luminous champagne embers
+    float easeOut = 1.0 - pow(1.0 - t, 3.0);
+    vec3 pos = aVelocity * easeOut * 2.6;
+    pos.y += t * t * 1.15;
+    pos.x += sin(t * 7.0 + aSeed * 12.0) * 0.14 * t;
+
+    vec4 mvPos = modelViewMatrix * vec4(pos, 1.0);
+    gl_Position = projectionMatrix * mvPos;
+
+    float twinkle = 0.6 + 0.4 * sin(t * 22.0 + aSeed * 40.0);
+    float fade = smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.42, 1.0, t));
+    gl_PointSize = clamp(aSize * twinkle * (1.0 - t * 0.35) * uPixelRatio * (18.0 / max(-mvPos.z, 1.0)), 2.0, 30.0);
+    vAlpha = fade * twinkle;
+    vSeed = aSeed;
+  }
+`;
+
+const FOUNTAIN_FRAGMENT_SHADER = /* glsl */ `
+  varying float vAlpha;
+  varying float vSeed;
+
+  void main() {
+    vec2 uv = gl_PointCoord - vec2(0.5);
+    float d = length(uv);
+    if (d > 0.5) discard;
+
+    // Crisp 4-point diamond star glint
+    float star = exp(-abs(uv.x) * 16.0) * exp(-abs(uv.y) * 4.6)
+               + exp(-abs(uv.y) * 16.0) * exp(-abs(uv.x) * 4.6);
+    float orb = smoothstep(0.5, 0.0, d);
+    float shape = mix(orb, max(orb * 0.55, star), step(0.45, vSeed));
+
+    vec3 col = mix(vec3(0.04, 0.86, 0.54), vec3(0.78, 1.0, 0.92), smoothstep(0.35, 0.0, d));
+    col = mix(col, vec3(1.0), smoothstep(0.18, 0.0, d) * 0.85);
+
+    gl_FragColor = vec4(col, clamp(shape, 0.0, 1.0) * vAlpha);
   }
 `;
 
@@ -229,7 +297,10 @@ export class SpatialVisualEngine {
 
   private ribbonUniformsList: Array<Record<string, THREE.IUniform>> = [];
   private sparkUniforms: Record<string, THREE.IUniform> | null = null;
-  private waveUniforms: Record<string, THREE.IUniform> | null = null;
+  private flareUniforms: Record<string, THREE.IUniform> | null = null;
+  private flareMesh: THREE.Mesh | null = null;
+  private fountainUniforms: Record<string, THREE.IUniform> | null = null;
+  private fountainPoints: THREE.Points | null = null;
   private beamUniforms: Record<string, THREE.IUniform> | null = null;
   private beamMesh: THREE.Mesh | null = null;
   private floorGroup: THREE.Group | null = null;
@@ -244,8 +315,9 @@ export class SpatialVisualEngine {
   private targetIntensity = 0.64;
   private currentIntensity = 0.64;
   private burstValue = 0;
-  private waveProgress = 1;
-  private waveOpacity = 0;
+  private flareProgress = 1;
+  private flareOpacity = 0;
+  private fountainProgress = 1;
   private beamProgress = 1;
   private beamOpacity = 0;
   private beamY = 0;
@@ -307,7 +379,8 @@ export class SpatialVisualEngine {
       this.buildSilkyRibbons();
       this.buildSparkParticles(dpr);
       this.buildFloorPedestalRings();
-      this.buildShockwavePlane();
+      this.buildPrismFlare();
+      this.buildStardustFountain(dpr);
       this.buildDeliveryBeam();
 
       this.resizeObserver = new ResizeObserver(() => this.handleResize());
@@ -485,26 +558,75 @@ export class SpatialVisualEngine {
     this.floorGroup = group;
   }
 
-  private buildShockwavePlane() {
+  private buildPrismFlare() {
     if (!this.scene) return;
     const uniforms: Record<string, THREE.IUniform> = {
-      uWaveProgress: { value: 1 },
-      uWaveOpacity: { value: 0 },
-      uColor: { value: new THREE.Color('#00D87F') },
+      uFlareProgress: { value: 1 },
+      uFlareOpacity: { value: 0 },
     };
+    // True 1:1 square plane prevents any oval distortion
     const plane = new THREE.Mesh(
-      new THREE.PlaneGeometry(16, 10),
+      new THREE.PlaneGeometry(7.2, 7.2),
       new THREE.ShaderMaterial({
-        vertexShader: WAVE_VERTEX_SHADER,
-        fragmentShader: WAVE_FRAGMENT_SHADER,
+        vertexShader: FLARE_VERTEX_SHADER,
+        fragmentShader: FLARE_FRAGMENT_SHADER,
         uniforms,
         transparent: true,
         depthWrite: false,
+        blending: THREE.AdditiveBlending,
       }),
     );
-    plane.position.set(0, 0, 1.0);
+    plane.position.set(-1.1, 0.08, 1.1);
     this.scene.add(plane);
-    this.waveUniforms = uniforms;
+    this.flareMesh = plane;
+    this.flareUniforms = uniforms;
+  }
+
+  private buildStardustFountain(dpr: number) {
+    if (!this.scene) return;
+    const count = this.state.tier === 'high' ? 180 : this.state.tier === 'medium' ? 110 : 48;
+    const geo = new THREE.BufferGeometry();
+    const positions = new Float32Array(count * 3);
+    const velocities = new Float32Array(count * 3);
+    const sizes = new Float32Array(count);
+    const seeds = new Float32Array(count);
+
+    for (let i = 0; i < count; i++) {
+      const theta = Math.random() * Math.PI * 2;
+      const phi = (Math.random() - 0.5) * Math.PI * 0.85;
+      const speed = 0.45 + Math.random() * 1.15;
+      velocities[i * 3] = Math.cos(theta) * Math.cos(phi) * speed;
+      velocities[i * 3 + 1] = Math.sin(phi) * speed * 0.95 + 0.25;
+      velocities[i * 3 + 2] = Math.sin(theta) * Math.cos(phi) * speed * 0.6;
+      sizes[i] = 3.2 + Math.random() * 6.2;
+      seeds[i] = Math.random();
+    }
+
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute('aVelocity', new THREE.BufferAttribute(velocities, 3));
+    geo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+    geo.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 1));
+
+    const uniforms: Record<string, THREE.IUniform> = {
+      uProgress: { value: 1 },
+      uPixelRatio: { value: dpr },
+    };
+    const points = new THREE.Points(
+      geo,
+      new THREE.ShaderMaterial({
+        vertexShader: FOUNTAIN_VERTEX_SHADER,
+        fragmentShader: FOUNTAIN_FRAGMENT_SHADER,
+        uniforms,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }),
+    );
+    points.position.set(-1.1, 0.05, 1.15);
+    points.visible = false;
+    this.scene.add(points);
+    this.fountainPoints = points;
+    this.fountainUniforms = uniforms;
   }
 
   private buildDeliveryBeam() {
@@ -601,13 +723,26 @@ export class SpatialVisualEngine {
   public trigger(type: EffectSignalType, platformId?: string) {
     if (this.state.reducedMotion) return;
     if (type === 'burst') {
-      this.burstValue = 1.0;
-      this.waveProgress = 0;
-      this.waveOpacity = 0.82;
+      // Positioned gracefully over the AI Resume card — optical prism star flare + champagne stardust fountain
+      this.burstValue = 0.72;
+      this.flareProgress = 0;
+      this.flareOpacity = 0.88;
+      this.fountainProgress = 0;
+      if (this.flareMesh) this.flareMesh.position.set(-1.1, 0.08, 1.1);
+      if (this.fountainPoints) {
+        this.fountainPoints.position.set(-1.1, 0.05, 1.15);
+        this.fountainPoints.visible = true;
+      }
     } else if (type === 'launch-wave' || type === 'complete') {
-      this.waveProgress = 0;
-      this.waveOpacity = 1.0;
-      this.burstValue = 0.85;
+      this.burstValue = 0.82;
+      this.flareProgress = 0;
+      this.flareOpacity = 0.96;
+      this.fountainProgress = 0;
+      if (this.flareMesh) this.flareMesh.position.set(0.0, 0.05, 1.1);
+      if (this.fountainPoints) {
+        this.fountainPoints.position.set(0.0, 0.0, 1.15);
+        this.fountainPoints.visible = true;
+      }
     } else if (type === 'beam' || type === 'applied') {
       this.beamProgress = 0;
       this.beamOpacity = 1.0;
@@ -669,13 +804,22 @@ export class SpatialVisualEngine {
       this.sparkUniforms.uVortex.value = this.currentVortex;
     }
 
-    if (this.waveUniforms) {
-      if (this.waveProgress < 1.0) {
-        this.waveProgress = Math.min(1.0, this.waveProgress + delta * 0.88);
-        this.waveUniforms.uWaveProgress.value = this.waveProgress;
-        this.waveUniforms.uWaveOpacity.value = this.waveOpacity * (1.0 - this.waveProgress);
+    if (this.flareUniforms) {
+      if (this.flareProgress < 1.0) {
+        this.flareProgress = Math.min(1.0, this.flareProgress + delta * 0.95);
+        this.flareUniforms.uFlareProgress.value = this.flareProgress;
+        this.flareUniforms.uFlareOpacity.value = this.flareOpacity;
       } else {
-        this.waveUniforms.uWaveOpacity.value = 0;
+        this.flareUniforms.uFlareOpacity.value = 0;
+      }
+    }
+
+    if (this.fountainUniforms && this.fountainPoints) {
+      if (this.fountainProgress < 1.0) {
+        this.fountainProgress = Math.min(1.0, this.fountainProgress + delta * 0.62);
+        this.fountainUniforms.uProgress.value = this.fountainProgress;
+      } else {
+        this.fountainPoints.visible = false;
       }
     }
 

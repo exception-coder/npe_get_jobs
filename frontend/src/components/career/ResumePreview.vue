@@ -23,8 +23,8 @@
           <i class="mdi mdi-star-four-points" />
         </span>
 
-        <!-- Flash burst overlay on formation -->
-        <span ref="flashEl" class="burst-flash" aria-hidden="true" />
+        <!-- Diagonal holographic prism light-curtain sweep on completion (zero oval distortion) -->
+        <span ref="sweepEl" class="prism-sweep" aria-hidden="true" />
 
         <!-- Laser scan sweep during AI parsing/optimizing -->
         <span v-if="isOptimizing" class="card-scan-beam" aria-hidden="true" />
@@ -128,7 +128,7 @@ const emit = defineEmits<{ inspect: [] }>();
 const store = useCareerWorkspaceStore();
 const frameEl = ref<HTMLElement | null>(null);
 const cardEl = ref<HTMLElement | null>(null);
-const flashEl = ref<HTMLElement | null>(null);
+const sweepEl = ref<HTMLElement | null>(null);
 
 useSpatialTilt(frameEl, {
   baseRotateY: 8.5,
@@ -178,18 +178,52 @@ function onCardClick() {
 async function animateFormation() {
   await nextTick();
   if (!cardEl.value || store.reducedMotion) return;
+
   const tl = gsap.timeline();
-  tl.fromTo(
-    cardEl.value,
-    { scale: 0.92, filter: 'brightness(1.15)' },
-    { scale: 1, filter: 'brightness(1)', duration: 0.95, ease: 'power3.out' },
-  );
-  if (flashEl.value) {
+
+  // Gentle crystalline float-settle on the whole double-glass frame
+  if (frameEl.value) {
     tl.fromTo(
-      flashEl.value,
-      { opacity: 0.92, scale: 0.55 },
-      { opacity: 0, scale: 1.45, duration: 0.85, ease: 'power2.out' },
+      frameEl.value,
+      { boxShadow: '0 32px 72px rgba(0, 224, 130, 0.46), 0 0 80px rgba(82, 255, 184, 0.52)' },
+      {
+        boxShadow: '0 32px 68px rgba(0, 180, 105, 0.20), 0 0 56px rgba(0, 200, 117, 0.24)',
+        duration: 1.25,
+        ease: 'power2.out',
+      },
+      0,
+    );
+  }
+
+  // Silky diagonal holographic prism veil sweeping across the glass resume card
+  if (sweepEl.value) {
+    tl.fromTo(
+      sweepEl.value,
+      { xPercent: -135, opacity: 0.95 },
+      { xPercent: 145, opacity: 0, duration: 1.05, ease: 'power2.inOut' },
       0.04,
+    );
+  }
+
+  // Crisp staggered crystallization of the newly forged highlights & skill chips
+  const revealItems = cardEl.value.querySelectorAll('.profile-row, .highlight-list li, .skill-chips span');
+  if (revealItems.length) {
+    tl.fromTo(
+      revealItems,
+      { opacity: 0, y: 10 },
+      { opacity: 1, y: 0, duration: 0.48, stagger: 0.055, ease: 'power3.out', clearProps: 'transform,opacity' },
+      0.12,
+    );
+  }
+
+  // Twinkling cascade on the 3 floating diamond sparkles
+  const sparkles = frameEl.value?.querySelectorAll('.sparkle');
+  if (sparkles?.length) {
+    tl.fromTo(
+      sparkles,
+      { scale: 0.3, opacity: 0 },
+      { scale: 1.35, opacity: 1, duration: 0.35, stagger: 0.08, ease: 'back.out(2.2)', yoyo: true, repeat: 1 },
+      0.06,
     );
   }
 }
@@ -379,13 +413,22 @@ watch(
   box-shadow: -4px 4px 16px rgb(0 140 80 / 24%);
 }
 
-.burst-flash {
+.prism-sweep {
   position: absolute;
-  inset: -10%;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgb(180 255 224 / 95%) 0%, rgb(0 200 117 / 45%) 40%, transparent 72%);
+  inset: -12% -28%;
+  z-index: 4;
   pointer-events: none;
   opacity: 0;
+  transform: translateX(-135%) skewX(-22deg);
+  background: linear-gradient(
+    105deg,
+    transparent 20%,
+    rgb(112 255 198 / 28%) 38%,
+    rgb(255 255 255 / 92%) 50%,
+    rgb(0 218 128 / 38%) 62%,
+    transparent 80%
+  );
+  filter: blur(2px);
 }
 
 .card-scan-beam {
