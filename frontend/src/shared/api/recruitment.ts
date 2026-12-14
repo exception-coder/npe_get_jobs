@@ -152,6 +152,17 @@ export function saveDeepseekSettings(apiKey: string, model: string, profile?: {p
   return request('/api/recruitment/model-settings', { method: 'PUT', body: JSON.stringify({ apiKey, model, ...profile }) });
 }
 
+export interface ModelConnectionInput { provider: string; baseUrl: string; apiKey: string; model: string }
+export interface ModelDiagnosis { ok: boolean; field: 'baseUrl' | 'apiKey' | 'model' | 'service' | null; message: string; models: string[] }
+
+export function discoverProviderModels(input: ModelConnectionInput, signal: AbortSignal): Promise<ModelDiagnosis> {
+  return request('/api/recruitment/model-settings/models', { method: 'POST', body: JSON.stringify(input), signal });
+}
+
+export function testModelConnection(input: ModelConnectionInput, signal: AbortSignal): Promise<ModelDiagnosis> {
+  return request('/api/recruitment/model-settings/test-connection', { method: 'POST', body: JSON.stringify(input), signal });
+}
+
 export function loadActiveRecruitmentGoal(): Promise<RecruitmentGoal | null> {
   return request('/api/recruitment/goals/active');
 }

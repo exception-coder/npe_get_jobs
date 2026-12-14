@@ -18,6 +18,7 @@ import java.util.Map;
 public class DeepseekSettingsService {
     private static final String KEY = "deepseek";
     private static final String MODEL = "deepseek-model";
+    private static final String DEEPSEEK_URL = "https://api.deepseek.com";
     private static final List<String> MODELS = List.of("deepseek-v4-flash", "deepseek-v4-pro",
             "deepseek-reasoner");
     private final UserProfileRepository profiles;
@@ -50,7 +51,7 @@ public class DeepseekSettingsService {
         String prefix = selected.equals("deepseek") ? "deepseek" : "custom";
         String key = values.getOrDefault(prefix, selected.equals("deepseek") ? defaultKey : "");
         String model = values.getOrDefault(prefix + "-model", selected.equals("deepseek") ? defaultModel : "");
-        String url = selected.equals("deepseek") ? "https://api.deepseek.com"
+        String url = selected.equals("deepseek") ? DEEPSEEK_URL
                 : values.getOrDefault("custom-url", "");
         return new Status(!key.isBlank(), model, selected.equals("deepseek") ? MODELS : List.of(),
                 selected, url, activeProvider);
@@ -69,23 +70,18 @@ public class DeepseekSettingsService {
 
     /** Blank keys retain the existing credential; only these two settings are merged into the profile. */
     public synchronized Status save(String apiKey, String model) {
-        return save(new SettingsUpdate("deepseek", "https://api.deepseek.com", apiKey, model));
+        return save(new SettingsUpdate("deepseek", DEEPSEEK_URL, apiKey, model));
     }
 
     /** Saves and activates only the selected provider; credentials never cross provider boundaries. */
     public synchronized Status save(SettingsUpdate update) {
         String provider = requireProvider(update.provider() == null ? "deepseek" : update.provider());
-        String url = provider.equals("deepseek") ? "https://api.deepseek.com" : normalizeUrl(update.baseUrl());
-        String apiKey = update.apiKey();
-        String model = update.model();
-        String normalizedModel = model == null ? "" : model.trim();
-        String normalizedKey = apiKey == null ? "" : apiKey.trim();
-        if (!normalizedModel.matches("[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,199}")) {
+        String url = provider.equals("deepseek") ? DEEPSEEK_URL : normalizeUrl(update.baseUrl());
+        String normalizedModel = update.model() == null ? "" : update.model().trim();
+        if (!isValidModel(normalizedModel)) {
             throw new IllegalArgumentException("请选择或填写有效的模型 ID");
         }
-        if (normalizedKey.length() > 512 || normalizedKey.chars().anyMatch(Character::isWhitespace)) {
-            throw new IllegalArgumentException("API Key 格式不正确");
-        }
+        String normalizedKey = normalizeKey(update.apiKey());
         Status previous = status(provider);
         if (normalizedKey.isBlank() && (!previous.configured()
                 || (provider.equals("custom") && !url.equals(previous.baseUrl())))) {
@@ -125,6 +121,36 @@ public class DeepseekSettingsService {
         activeProvider = provider;
     }
 
+    synchronized ProbeTarget resolveProbeTarget(SettingsUpdate update) {
+        String provider = requireProvider(update.provider() == null ? "deepseek" : update.provider());
+        String url = provider.equals("deepseek") ? DEEPSEEK_URL : normalizeUrl(update.baseUrl());
+        String key = normalizeKey(update.apiKey());
+        if (key.isBlank()) {
+            Map<String, String> saved = savedValues();
+            if (provider.equals("deepseek")) {
+                key = saved.getOrDefault(KEY, defaultKey);
+            } else if (url.equals(saved.get("custom-url"))) {
+                key = saved.getOrDefault("custom", "");
+            }
+            if (key.isBlank()) {
+                throw new IllegalArgumentException("请填写当前服务和地址对应的 API Key");
+            }
+        }
+        return new ProbeTarget(url, key);
+    }
+
+    static boolean isValidModel(String model) {
+        return model != null && model.matches("[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,199}");
+    }
+
+    private String normalizeKey(String apiKey) {
+        String key = apiKey == null ? "" : apiKey.trim();
+        if (key.length() > 512 || key.chars().anyMatch(character -> character < 33 || character > 126)) {
+            throw new IllegalArgumentException("API Key 格式不正确");
+        }
+        return key;
+    }
+
     private String normalizeUrl(String value) {
         try {
             var uri = java.net.URI.create(value == null ? "" : value.trim());
@@ -158,5 +184,10 @@ public class DeepseekSettingsService {
     public record SettingsUpdate(String provider, String baseUrl, String apiKey, String model) {
         @Override
         public String toString() { return "SettingsUpdate[credentials=REDACTED]"; }
+    }
+
+    record ProbeTarget(String baseUrl, String apiKey) {
+        @Override
+        public String toString() { return "ProbeTarget[credentials=REDACTED]"; }
     }
 }

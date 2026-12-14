@@ -373,6 +373,8 @@ npe_get_jobs/
 | `GET` | `/api/recruitment/goals/active` | 查询当前激活的岗位目标 |
 | `POST` | `/api/recruitment/goals/confirm` | 确认意向并保存新版本 |
 | `GET/PUT` | `/api/recruitment/model-settings` | 读取模型配置状态或保存配置，读取不返回 Key |
+| `POST` | `/api/recruitment/model-settings/models` | 本机工作台按当前表单读取兼容服务模型列表 |
+| `POST` | `/api/recruitment/model-settings/test-connection` | 本机工作台测试模型连接和 JSON 输出，测试不会保存配置 |
 | `GET/POST` | `/api/recruitment/auto-delivery` | 查询批次进度或明确授权今日自动投递 |
 | `POST` | `/api/recruitment/auto-delivery/stop` | 停止后续岗位，不撤回已发送消息 |
 | `POST` | `/api/recruitment/workflows` | 在登录校验通过后启动岗位工作流 |
