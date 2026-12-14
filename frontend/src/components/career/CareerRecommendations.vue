@@ -6,30 +6,23 @@
           <span class="target-icon" aria-hidden="true"><i class="mdi mdi-bullseye-arrow" /></span>
           <h2>推荐岗位</h2>
         </div>
-        <span v-if="store.hasRecommendations" class="count-tag">
-          已为你筛选 {{ store.recommendations.length }} 个方向
+        <span class="count-tag">
+          {{ store.hasRecommendations ? `已筛选 ${store.recommendations.length} 个高匹配方向` : isProcessing ? 'AI 实时评估中…' : '热门高薪方向预览' }}
         </span>
       </header>
 
-      <!-- Empty / Waiting for intake state -->
-      <div v-if="!store.hasRecommendations" class="waiting-state">
-        <div class="waiting-cards" aria-hidden="true">
-          <div class="ghost-row" v-for="n in 3" :key="n" />
-        </div>
-        <p>{{ waitingCopy }}</p>
-      </div>
-
-      <!-- Staggered Recommended Career Cards -->
-      <div v-else ref="listEl" class="career-list" role="radiogroup" aria-label="选择投递方向">
+      <!-- Always-Rich Recommended Career Cards (real recommendations OR clickable preview cards) -->
+      <div ref="listEl" class="career-list" :class="{ scanning: isProcessing }" role="radiogroup" aria-label="选择投递方向">
         <button
-          v-for="item in store.recommendations"
+          v-for="item in displayCareers"
           :key="item.id"
           type="button"
           role="radio"
           class="career-card"
-          :aria-checked="item.id === store.selectedCareerId"
-          :class="{ selected: item.id === store.selectedCareerId }"
-          @click="store.selectCareer(item.id)"
+          :aria-checked="item.id === activeDisplayId"
+          :class="{ selected: item.id === activeDisplayId }"
+          :disabled="isProcessing"
+          @click="onSelectCareer(item)"
         >
           <div class="card-top">
             <div class="title-line">
@@ -37,12 +30,12 @@
               <span v-if="item.recommended" class="rec-tag">AI 优先</span>
             </div>
             <span class="check-circle" aria-hidden="true">
-              <i v-if="item.id === store.selectedCareerId" class="mdi mdi-check" />
+              <i v-if="item.id === activeDisplayId" class="mdi mdi-check" />
             </span>
           </div>
 
           <div class="meta-line">
-            <span><i class="mdi mdi-cash-multiple" aria-hidden="true" />{{ item.salary }}</span>
+            <span class="salary-chip"><i class="mdi mdi-cash-multiple" aria-hidden="true" />{{ item.salary }}</span>
             <span class="sep" aria-hidden="true">|</span>
             <span><i class="mdi mdi-school-outline" aria-hidden="true" />{{ item.education }}</span>
             <span class="sep" aria-hidden="true">|</span>
@@ -90,21 +83,21 @@
         </div>
       </Transition>
 
-      <!-- Primary Breathing Emerald CTA -->
+      <!-- Glossy 3D Emerald Pill CTA (ALWAYS vibrant & actionable) -->
       <div class="cta-wrap">
         <button
           type="button"
           class="start-cta"
-          :class="{ ready: store.canStartDelivery }"
-          :disabled="!store.canStartDelivery"
+          :class="{ ready: !isProcessing }"
+          :disabled="isProcessing"
           @click="handlePrimaryClick"
         >
           <span class="cta-sheen" aria-hidden="true" />
-          <i class="mdi mdi-send" aria-hidden="true" />
+          <i :class="isProcessing ? 'mdi mdi-loading mdi-spin' : 'mdi mdi-send'" aria-hidden="true" />
           <span>{{ ctaText }}</span>
         </button>
-        <p v-if="store.mode === 'demo' && store.canStartDelivery" class="mode-footnote">
-          当前为演示事件流模式，可在右上角切换真实后端引擎
+        <p class="mode-footnote">
+          {{ store.hasRecommendations ? (store.mode === 'demo' ? '当前为演示事件流模式，可在右上角切换真实后端引擎' : '已连接真实后端引擎，确认范围后将启动任务') : '点击直接用当前选中方向启动，或拖入左侧简历解析舱' }}
         </p>
       </div>
     </div>
@@ -114,6 +107,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
 import gsap from 'gsap';
+import type { RecommendedCareer } from '@/api/careerStream';
 import { useCareerWorkspaceStore } from '@/stores/careerWorkspace';
 
 defineEmits<{ inspectResume: [] }>();
@@ -121,24 +115,52 @@ defineEmits<{ inspectResume: [] }>();
 const store = useCareerWorkspaceStore();
 const listEl = ref<HTMLElement | null>(null);
 const confirmOpen = ref(false);
+const previewSelectedId = ref('preview-fde');
 
+const PREVIEW_CAREERS: RecommendedCareer[] = [
+  { id: 'preview-fde', title: 'FDE 工程师', salary: '25–45K', education: '大专+', experience: '3–8年', city: '广州', recommended: true, matchScore: 96, tags: [] },
+  { id: 'preview-ai', title: 'AI 应用工程师', salary: '22–40K', education: '大专+', experience: '3–8年', city: '广州', recommended: false, matchScore: 92, tags: [] },
+  { id: 'preview-java', title: '高级 Java 开发', salary: '20–35K', education: '大专+', experience: '5年以上', city: '广州', recommended: false, matchScore: 88, tags: [] },
+];
+
+const isProcessing = computed(() => ['absorbing', 'parsing', 'optimizing', 'launching'].includes(store.phase));
 const selectablePlatforms = computed(() => store.platforms.filter((item) => item.id !== 'more'));
-
-const waitingCopy = computed(() => {
-  if (store.phase === 'parsing' || store.phase === 'optimizing') {
-    return '正在从能量流中匹配最适合你的高回复率岗位…';
-  }
-  return '投入简历或填写岗位与工作年限，AI 将为你推荐高匹配职业方向';
-});
+const displayCareers = computed(() => (store.hasRecommendations ? store.recommendations : PREVIEW_CAREERS));
+const activeDisplayId = computed(() => (store.hasRecommendations ? store.selectedCareerId : previewSelectedId.value));
 
 const ctaText = computed(() => {
+  if (store.phase === 'absorbing' || store.phase === 'parsing' || store.phase === 'optimizing') return 'AI 正在生成专属匹配…';
   if (store.phase === 'launching') return '正在启动空间引擎…';
   if (confirmOpen.value) return '请在上方确认投递范围';
   return '开始投递';
 });
 
+function onSelectCareer(item: RecommendedCareer) {
+  if (store.hasRecommendations) {
+    store.selectCareer(item.id);
+  } else {
+    previewSelectedId.value = item.id;
+    store.quickForm.targetRole = item.title;
+    store.quickForm.yearsExperience = item.experience;
+    store.quickForm.city = item.city;
+  }
+}
+
 function handlePrimaryClick() {
-  if (!store.canStartDelivery) return;
+  if (isProcessing.value) return;
+  // Zero-barrier start: if user clicks "开始投递" directly on preview state, kick off AI intake immediately!
+  if (!store.hasRecommendations) {
+    const chosen = PREVIEW_CAREERS.find((item) => item.id === previewSelectedId.value) ?? PREVIEW_CAREERS[0];
+    if (chosen.id === 'preview-fde') {
+      void store.submitSampleResume();
+    } else {
+      store.quickForm.targetRole = chosen.title;
+      store.quickForm.yearsExperience = chosen.experience;
+      store.quickForm.city = chosen.city;
+      void store.submitQuickStart();
+    }
+    return;
+  }
   if (!confirmOpen.value) {
     confirmOpen.value = true;
     return;
@@ -161,13 +183,13 @@ watch(
       const cards = listEl.value.querySelectorAll('.career-card');
       gsap.fromTo(
         cards,
-        { opacity: 0, y: 20, x: -12, scale: 0.96 },
+        { opacity: 0, y: 18, x: -10, scale: 0.96 },
         {
           opacity: 1,
           y: 0,
           x: 0,
           scale: 1,
-          duration: 0.52,
+          duration: 0.5,
           stagger: 0.15,
           ease: 'power3.out',
         },
@@ -187,16 +209,16 @@ watch(
 
 .glass-shell {
   width: 100%;
-  min-height: 468px;
-  padding: 22px 20px 20px;
+  min-height: 460px;
+  padding: 20px 20px 18px;
   border-radius: 28px;
-  border: 1.5px solid rgb(255 255 255 / 92%);
-  background: linear-gradient(160deg, rgb(255 255 255 / 80%) 0%, rgb(239 249 246 / 68%) 100%);
-  backdrop-filter: blur(24px);
+  border: 1.5px solid rgb(255 255 255 / 94%);
+  background: linear-gradient(160deg, rgb(255 255 255 / 84%) 0%, rgb(238 249 246 / 74%) 100%);
+  backdrop-filter: blur(24px) saturate(1.3);
   box-shadow:
-    0 26px 52px rgb(16 42 48 / 9%),
+    0 28px 56px rgb(16 42 48 / 10%),
     0 0 44px rgb(0 200 117 / 14%),
-    inset 0 1.5px 0 rgb(255 255 255 / 98%);
+    inset 0 1.5px 0 rgb(255 255 255 / 100%);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -217,57 +239,32 @@ watch(
 }
 
 .target-icon {
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
-  background: #d8f7e9;
-  color: #009c5a;
+  background: linear-gradient(135deg, #d8f7e9, #b8f2d8);
+  color: #009455;
   display: grid;
   place-items: center;
-  font-size: 16px;
+  font-size: 17px;
 }
 
 .panel-header h2 {
   margin: 0;
-  color: #102a30;
+  color: #0d262c;
   font-size: 18px;
-  font-weight: 700;
+  font-weight: 800;
   letter-spacing: -0.015em;
 }
 
 .count-tag {
-  padding: 3px 9px;
+  padding: 3px 10px;
   border-radius: 999px;
-  background: rgb(255 255 255 / 78%);
-  color: #46646a;
+  background: rgb(255 255 255 / 88%);
+  border: 1px solid rgb(16 42 48 / 7%);
+  color: #426167;
   font-size: 11px;
-  font-weight: 600;
-}
-
-.waiting-state {
-  display: grid;
-  gap: 12px;
-  padding: 4px 0 6px;
-}
-
-.waiting-cards {
-  display: grid;
-  gap: 10px;
-}
-
-.ghost-row {
-  height: 70px;
-  border-radius: 16px;
-  border: 1px solid rgb(255 255 255 / 75%);
-  background: linear-gradient(90deg, rgb(255 255 255 / 45%), rgb(216 247 233 / 36%), rgb(255 255 255 / 45%));
-}
-
-.waiting-state p {
-  margin: 0;
-  color: #547075;
-  font-size: 12px;
-  text-align: center;
-  line-height: 1.5;
+  font-weight: 650;
 }
 
 .career-list {
@@ -275,12 +272,26 @@ watch(
   gap: 10px;
 }
 
+.career-list.scanning .career-card {
+  position: relative;
+  overflow: hidden;
+  opacity: 0.78;
+}
+
+.career-list.scanning .career-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 25%, rgb(0 224 130 / 16%) 50%, transparent 75%);
+  animation: sweep-card 1.5s linear infinite;
+}
+
 .career-card {
   width: 100%;
   padding: 14px 15px;
   border-radius: 18px;
-  border: 1.5px solid rgb(255 255 255 / 88%);
-  background: rgb(255 255 255 / 76%);
+  border: 1.5px solid rgb(255 255 255 / 92%);
+  background: rgb(255 255 255 / 82%);
   text-align: left;
   cursor: pointer;
   display: grid;
@@ -288,16 +299,16 @@ watch(
   transition: border-color 180ms ease, background 180ms ease, box-shadow 180ms ease, transform 180ms ease;
 }
 
-.career-card:hover {
-  background: rgb(255 255 255 / 92%);
-  border-color: rgb(0 200 117 / 45%);
+.career-card:hover:not(:disabled) {
+  background: rgb(255 255 255 / 96%);
+  border-color: rgb(0 200 117 / 52%);
   transform: translateY(-1px);
 }
 
 .career-card.selected {
   border-color: #00c875;
-  background: linear-gradient(135deg, rgb(255 255 255 / 96%) 0%, rgb(228 251 241 / 92%) 100%);
-  box-shadow: 0 10px 24px rgb(0 200 117 / 16%), inset 0 0 0 1px rgb(0 200 117 / 14%);
+  background: linear-gradient(135deg, rgb(255 255 255 / 98%) 0%, rgb(224 250 238 / 92%) 100%);
+  box-shadow: 0 12px 26px rgb(0 200 117 / 18%), inset 0 0 0 1px rgb(0 200 117 / 16%);
 }
 
 .card-top {
@@ -315,9 +326,9 @@ watch(
 }
 
 .title-line strong {
-  color: #102a30;
-  font-size: 15px;
-  font-weight: 700;
+  color: #0d262c;
+  font-size: 15.5px;
+  font-weight: 750;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -330,7 +341,7 @@ watch(
   background: #d8f7e9;
   color: #007d48;
   font-size: 10px;
-  font-weight: 700;
+  font-weight: 750;
 }
 
 .check-circle {
@@ -348,7 +359,7 @@ watch(
 
 .career-card.selected .check-circle {
   border-color: #00b86b;
-  background: linear-gradient(135deg, #00c875, #008c50);
+  background: linear-gradient(135deg, #00d27b, #008c50);
   box-shadow: 0 4px 10px rgb(0 140 80 / 28%);
 }
 
@@ -357,8 +368,9 @@ watch(
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  color: #4b656b;
+  color: #49646a;
   font-size: 12px;
+  font-weight: 550;
 }
 
 .meta-line span {
@@ -367,9 +379,18 @@ watch(
   gap: 3px;
 }
 
+.meta-line .salary-chip {
+  color: #00844b;
+  font-weight: 700;
+}
+
 .meta-line i {
   color: #6a868b;
   font-size: 13px;
+}
+
+.meta-line .salary-chip i {
+  color: #00a862;
 }
 
 .meta-line .sep {
@@ -379,9 +400,9 @@ watch(
 .auth-confirm-card {
   padding: 13px 14px;
   border-radius: 16px;
-  border: 1px solid rgb(0 200 117 / 42%);
-  background: rgb(255 255 255 / 92%);
-  box-shadow: 0 12px 28px rgb(0 140 80 / 12%);
+  border: 1px solid rgb(0 200 117 / 44%);
+  background: rgb(255 255 255 / 95%);
+  box-shadow: 0 12px 28px rgb(0 140 80 / 14%);
   display: grid;
   gap: 10px;
 }
@@ -394,7 +415,7 @@ watch(
 }
 
 .auth-head strong {
-  color: #102a30;
+  color: #0d262c;
   font-size: 13px;
 }
 
@@ -459,7 +480,7 @@ watch(
   background: transparent;
   color: #008c50;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 650;
   cursor: pointer;
   padding: 4px 2px;
 }
@@ -472,7 +493,7 @@ watch(
   padding: 0 16px;
   border: 0;
   border-radius: 999px;
-  background: linear-gradient(135deg, #00c875, #008c50);
+  background: linear-gradient(135deg, #00d27b, #008c50);
   color: #ffffff;
   font-size: 12.5px;
   font-weight: 700;
@@ -482,20 +503,20 @@ watch(
 
 .cta-wrap {
   display: grid;
-  gap: 6px;
+  gap: 7px;
   margin-top: 2px;
 }
 
 .start-cta {
   position: relative;
   width: 100%;
-  height: 56px;
+  height: 54px;
   border: 0;
   border-radius: 999px;
-  background: linear-gradient(180deg, #16df89 0%, #00b367 48%, #00824b 100%);
+  background: linear-gradient(180deg, #17e28b 0%, #00b467 48%, #008049 100%);
   color: #ffffff;
   font-size: 17px;
-  font-weight: 750;
+  font-weight: 800;
   letter-spacing: 0.03em;
   display: inline-flex;
   align-items: center;
@@ -504,10 +525,10 @@ watch(
   cursor: pointer;
   overflow: hidden;
   box-shadow:
-    0 16px 34px rgb(0 168 98 / 42%),
+    0 18px 36px rgb(0 168 98 / 42%),
     0 4px 12px rgb(0 200 117 / 32%),
-    inset 0 2px 2px rgb(255 255 255 / 42%),
-    inset 0 -3px 6px rgb(0 78 44 / 32%);
+    inset 0 2px 2px rgb(255 255 255 / 46%),
+    inset 0 -3px 6px rgb(0 78 44 / 34%);
   transition: transform 180ms ease, box-shadow 180ms ease, opacity 180ms ease;
 }
 
@@ -518,21 +539,21 @@ watch(
 .start-cta:hover:not(:disabled) {
   transform: translateY(-2px);
   box-shadow:
-    0 18px 36px rgb(0 140 80 / 42%),
-    0 0 28px rgb(0 200 117 / 38%);
+    0 20px 40px rgb(0 160 92 / 48%),
+    0 0 32px rgb(0 218 128 / 42%),
+    inset 0 2px 2px rgb(255 255 255 / 48%);
 }
 
 .start-cta:disabled {
-  cursor: not-allowed;
-  opacity: 0.44;
+  cursor: wait;
+  opacity: 0.72;
   animation: none;
-  box-shadow: none;
 }
 
 .cta-sheen {
   position: absolute;
   inset: 0;
-  background: linear-gradient(110deg, transparent 22%, rgb(255 255 255 / 24%) 48%, transparent 72%);
+  background: linear-gradient(110deg, transparent 22%, rgb(255 255 255 / 28%) 48%, transparent 72%);
   transform: translateX(-120%);
   transition: transform 650ms ease;
 }
@@ -544,7 +565,7 @@ watch(
 .mode-footnote {
   margin: 0;
   text-align: center;
-  color: #5b777c;
+  color: #5a767b;
   font-size: 11px;
 }
 
@@ -561,10 +582,19 @@ watch(
 
 @keyframes cta-breathe {
   0%, 100% {
-    box-shadow: 0 14px 30px rgb(0 140 80 / 30%), 0 0 0 0 rgb(0 200 117 / 28%);
+    box-shadow: 0 18px 36px rgb(0 168 98 / 40%), 0 0 0 0 rgb(0 200 117 / 30%), inset 0 2px 2px rgb(255 255 255 / 44%);
   }
   50% {
-    box-shadow: 0 16px 36px rgb(0 140 80 / 42%), 0 0 0 10px rgb(0 200 117 / 0%);
+    box-shadow: 0 20px 42px rgb(0 168 98 / 50%), 0 0 0 11px rgb(0 200 117 / 0%), inset 0 2px 2px rgb(255 255 255 / 48%);
+  }
+}
+
+@keyframes sweep-card {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
   }
 }
 </style>

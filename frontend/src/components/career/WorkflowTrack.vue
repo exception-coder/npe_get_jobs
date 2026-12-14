@@ -65,17 +65,17 @@ function handleStepClick(idx: number) {
 .workflow-track {
   position: relative;
   z-index: 4;
-  width: min(760px, calc(100% - 24px));
+  width: min(820px, calc(100% - 24px));
   margin: 0 auto;
-  padding: 12px 24px 10px;
+  padding: 12px 28px 11px;
   border-radius: 999px;
-  border: 1px solid rgb(255 255 255 / 88%);
-  background: linear-gradient(180deg, rgb(255 255 255 / 72%) 0%, rgb(238 246 247 / 66%) 100%);
-  backdrop-filter: blur(18px);
+  border: 1.5px solid rgb(255 255 255 / 94%);
+  background: linear-gradient(180deg, rgb(255 255 255 / 86%) 0%, rgb(238 247 247 / 78%) 100%);
+  backdrop-filter: blur(22px) saturate(1.3);
   box-shadow:
-    0 14px 36px rgb(16 42 48 / 7%),
-    0 0 28px rgb(0 200 117 / 8%),
-    inset 0 1px 0 rgb(255 255 255 / 96%);
+    0 18px 42px rgb(16 42 48 / 9%),
+    0 0 32px rgb(0 200 117 / 12%),
+    inset 0 1.5px 0 rgb(255 255 255 / 100%);
 }
 
 .track-list {

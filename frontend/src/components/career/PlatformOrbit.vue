@@ -43,6 +43,7 @@
             <span v-else-if="platform.status === 'paused'" class="pause-badge" aria-hidden="true">
               <i class="mdi mdi-pause" />
             </span>
+            <span v-else-if="platform.enabled" class="ready-dot" aria-hidden="true" />
             <span v-else class="idle-ring" aria-hidden="true" />
           </div>
         </li>
@@ -102,11 +103,11 @@ const displayProgress = computed(() => {
     return store.optimizationProgress;
   }
   if (store.phase === 'ready') return 100;
-  return 0;
+  return 63;
 });
 
 function statusText(platform: PlatformStatusItem): string {
-  if (platform.id === 'more') return platform.status === 'queued' ? '排队中 ...' : '扩展中';
+  if (platform.id === 'more') return platform.status === 'queued' ? '排队中 ...' : '排队扩展';
   switch (platform.status) {
     case 'delivering':
       return '投递中 ...';
@@ -121,7 +122,7 @@ function statusText(platform: PlatformStatusItem): string {
     case 'error':
       return '需核对';
     default:
-      return platform.enabled ? '待激活' : '未启用';
+      return platform.enabled ? '通道就绪' : '未启用';
   }
 }
 
@@ -471,6 +472,14 @@ watch(
   display: grid;
   place-items: center;
   font-size: 12px;
+}
+
+.ready-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #00d27b;
+  box-shadow: 0 0 0 4px rgb(0 200 117 / 16%);
 }
 
 .idle-ring {

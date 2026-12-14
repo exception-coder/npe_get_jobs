@@ -116,39 +116,40 @@
     <!-- Main Single-Space Canvas -->
     <main id="main-content" class="space-canvas">
       <Transition name="scene-morph" mode="out-in">
-        <!-- SCENE 1: 4-Module Spatial Onboarding Stage (24 : 22 : 28 : 26) -->
+        <!-- SCENE 1: Hero Quick-Launch + 4-Module Panoramic 3D Spatial Stage (24 : 22 : 28 : 26) -->
         <div
           v-if="store.scene === 'onboarding'"
           key="onboarding"
-          class="onboarding-grid"
-          :class="{
-            'stage-idle': store.phase === 'idle',
-            'stage-processing': ['absorbing', 'parsing', 'optimizing'].includes(store.phase),
-            'stage-ready': store.hasResumeReady,
-          }"
+          class="onboarding-wrapper"
         >
-          <!-- Module 1 (24%): 3D Cylindrical Resume Chamber -->
-          <ResumeChamber class="slot-chamber" />
+          <HeroLaunchStrip />
 
-          <!-- Module 2 (22%): AI Optimized Resume (progressive reveal) -->
-          <ResumePreview
-            class="slot-resume"
-            :class="{ revealed: showMidModules }"
-            @inspect="openResumeDrawer"
-          />
+          <div
+            class="onboarding-grid"
+            :class="{
+              'stage-idle': store.phase === 'idle',
+              'stage-processing': ['absorbing', 'parsing', 'optimizing'].includes(store.phase),
+              'stage-ready': store.hasResumeReady,
+            }"
+          >
+            <!-- Module 1 (24.5%): 3D Cylindrical Resume Chamber -->
+            <ResumeChamber class="slot-chamber" />
 
-          <!-- Module 3 (28%): Recommended Careers + Breathing Start CTA -->
-          <CareerRecommendations
-            class="slot-careers"
-            :class="{ revealed: showMidModules }"
-            @inspect-resume="openResumeDrawer"
-          />
+            <!-- Module 2 (22%): AI Optimized Resume (always full height & rich) -->
+            <ResumePreview
+              class="slot-resume revealed"
+              @inspect="openResumeDrawer"
+            />
 
-          <!-- Module 4 (26%): AI Assistant + Platform Status Orbit -->
-          <PlatformOrbit
-            class="slot-orbit"
-            :class="{ revealed: showOrbitModule }"
-          />
+            <!-- Module 3 (27.5%): Recommended Careers + Glossy Start CTA -->
+            <CareerRecommendations
+              class="slot-careers revealed"
+              @inspect-resume="openResumeDrawer"
+            />
+
+            <!-- Module 4 (26%): 3D AI Assistant Robot + Platform Status Orbit -->
+            <PlatformOrbit class="slot-orbit revealed" />
+          </div>
         </div>
 
         <!-- SCENE 2: Live Auto-Delivery Scene -->
@@ -300,6 +301,7 @@ import type { LiveJobOpportunity } from '@/api/careerStream';
 import type { StatFilterKey } from '@/components/career/ApplicationStats.vue';
 import ApplicationScene from '@/components/career/ApplicationScene.vue';
 import CareerRecommendations from '@/components/career/CareerRecommendations.vue';
+import HeroLaunchStrip from '@/components/career/HeroLaunchStrip.vue';
 import PlatformOrbit from '@/components/career/PlatformOrbit.vue';
 import ResumeChamber from '@/components/career/ResumeChamber.vue';
 import ResumePreview from '@/components/career/ResumePreview.vue';
@@ -316,10 +318,6 @@ const inspectedJob = ref<LiveJobOpportunity | null>(null);
 const recordFilter = ref<StatFilterKey>('applied');
 const editSummary = ref('');
 const editGreeting = ref('');
-
-// Progressive module reveal per spec: start focused on chamber, unfold middle & right as AI progresses
-const showMidModules = computed(() => store.phase !== 'idle');
-const showOrbitModule = computed(() => store.hasRecommendations || store.phase !== 'idle');
 
 const tierLabel = computed(() => ({ high: '高画质', medium: '均衡', low: '节能/降动效' })[store.performanceTier]);
 
@@ -691,13 +689,20 @@ onBeforeUnmount(() => {
 .space-canvas {
   position: relative;
   z-index: 5;
-  width: min(1540px, 100%);
+  width: min(1560px, 100%);
   margin: 0 auto;
-  padding: 4px clamp(16px, 2.4vw, 34px) 10px;
+  padding: 2px clamp(16px, 2.4vw, 36px) 8px;
   display: flex;
   align-items: center;
   justify-content: center;
   min-height: 0;
+}
+
+.onboarding-wrapper {
+  width: 100%;
+  display: grid;
+  gap: clamp(14px, 2vh, 26px);
+  align-items: center;
 }
 
 /* 4-module panoramic 3D spatial proportions: 24 : 22 : 28 : 26 */
@@ -710,13 +715,12 @@ onBeforeUnmount(() => {
   perspective: 1600px;
 }
 
-/* Progressive visibility: keep idle stage clean and focused on chamber while hinting spatial depth */
 .onboarding-grid.stage-idle .slot-resume,
 .onboarding-grid.stage-idle .slot-careers,
 .onboarding-grid.stage-idle .slot-orbit {
-  opacity: 0.78;
-  transform: translateY(6px) scale(0.985);
-  transition: opacity 480ms ease, transform 480ms ease;
+  opacity: 0.96;
+  transform: translateY(0) scale(1);
+  transition: opacity 420ms ease, transform 420ms ease;
 }
 
 .onboarding-grid .slot-resume.revealed,

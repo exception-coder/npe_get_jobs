@@ -180,7 +180,7 @@ function inferProfileAndTracks(payload: IntakePayload): {
       {
         id: 'primary-role',
         title: customRole,
-        salary: years.includes('5') ? '28–48K' : '22–40K',
+        salary: /fde|架构/i.test(customRole) ? '25–45K' : years.includes('5') ? '28–48K' : '22–40K',
         education,
         experience: years,
         city,

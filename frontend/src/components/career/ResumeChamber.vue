@@ -756,9 +756,8 @@ onBeforeUnmount(() => {
 
 .chamber-stage {
   position: relative;
-  width: min(100%, 340px);
-  height: min(500px, 64vh);
-  min-height: 430px;
+  width: min(100%, 350px);
+  height: clamp(420px, 52vh, 520px);
   display: flex;
   align-items: center;
   justify-content: center;
