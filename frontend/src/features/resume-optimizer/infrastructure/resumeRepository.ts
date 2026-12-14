@@ -35,3 +35,11 @@ export function saveResume(draft: ResumeDraft): Promise<ResumeDraft> {
     body: JSON.stringify(draft),
   });
 }
+
+export function parseResumePdf(file: File, signal: AbortSignal): Promise<Partial<ResumeDraft>> {
+  const body = new FormData();
+  body.append('file', file);
+  return request<Partial<ResumeDraft>>(`${API_BASE_URL}/import/pdf`, {
+    method: 'POST', headers: { 'X-Resume-Import': 'review' }, body, signal,
+  });
+}

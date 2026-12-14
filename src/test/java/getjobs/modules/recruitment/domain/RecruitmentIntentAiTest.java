@@ -37,6 +37,31 @@ class RecruitmentIntentAiTest {
     }
 
     @Test
+    void relatedJobsStayOutsideTheIntentUntilTheUserAdoptsThem() throws Exception {
+        var mapper = new ObjectMapper();
+        var fixture = RecruitmentIntentCardTest.fixture();
+        var target = new RecruitmentIntentCard.Position("p1", "Java 全栈开发", List.of("Java 全栈"), "acceptable");
+        var original = new RecruitmentIntentCard(fixture.schemaVersion(), "寻找 Java 全栈开发", Map.of(),
+                List.of(target), fixture.requirements(), List.of());
+        var response = (com.fasterxml.jackson.databind.node.ObjectNode) mapper.valueToTree(original);
+        response.set("positionSuggestions", mapper.readTree("""
+                [{"name":"Java 后端开发","relation":"adjacent","reason":"更偏服务端","searchTerms":["Java 后端"]},
+                 {"name":"java全栈开发","relation":"synonym","reason":"同名","searchTerms":["Java 全栈"]},
+                 {"name":"未知类型","relation":"unknown","reason":"未知","searchTerms":["不采纳"]}]
+                """));
+        var client = mock(LlmClient.class);
+        when(client.chatJson(any())).thenReturn(response.toString());
+        var result = new LlmRecruitmentGoalInterpreter(client, codec).interpret("寻找 Java 全栈开发");
+
+        assertThat(result.keywords()).containsExactly("Java 全栈");
+        assertThat(codec.read(result.additionalConditions().get("intentCard")).targetPositions()).containsExactly(target);
+        var suggestions = mapper.readTree(result.additionalConditions().get("positionSuggestions"));
+        assertThat(suggestions.size()).isEqualTo(1);
+        assertThat(suggestions.path(0).path("name").asText()).isEqualTo("Java 后端开发");
+        verify(client, times(1)).chatJson(any());
+    }
+
+    @Test
     void fabricatedBackgroundEvidenceRemainsUnknownWithoutVetoingVerifiedRole() throws Exception {
         var client = mock(LlmClient.class);
         var card = RecruitmentIntentCardTest.fixture();

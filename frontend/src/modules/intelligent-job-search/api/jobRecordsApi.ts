@@ -52,9 +52,16 @@ export interface PageResponse<T> {
 
 export interface JobQueryParams {
   contactedOnly?: boolean;
+  uncontactedOnly?: boolean;
   platform: PlatformCode | string;
   keyword?: string;
   status?: number;
+  city?: string;
+  experience?: string;
+  degree?: string;
+  industry?: string;
+  minSalary?: number;
+  maxSalary?: number;
   page?: number;
   size?: number;
 }

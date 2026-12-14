@@ -6,6 +6,10 @@ public record OpenBrowserSessionCommand(
         RecruitmentPlatformId platformId,
         String profile,
         String initialUrl,
-        boolean headless
+        boolean headless,
+        boolean foreground
 ) {
+    public OpenBrowserSessionCommand(RecruitmentPlatformId platformId, String profile, String initialUrl, boolean headless) {
+        this(platformId, profile, initialUrl, headless, false);
+    }
 }

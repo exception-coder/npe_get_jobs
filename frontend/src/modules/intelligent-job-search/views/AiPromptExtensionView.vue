@@ -1,7 +1,7 @@
 <template>
   <div class="rules-editor">
     <section class="rule-section">
-      <header><div><p>岗位判断</p><h4>补充你的接受边界</h4><span>只写默认规则无法表达的例外，例如“技术负责人岗位也可接受”。</span></div><button type="button" @click="matchRules.push('')">添加一条</button></header>
+      <header><div><p>岗位判断</p><h4>补充岗位筛选规则</h4><span>只写默认规则无法表达的例外，例如“技术负责人岗位也可接受”。</span></div><button type="button" @click="matchRules.push('')">添加一条</button></header>
       <div v-if="matchRules.length" class="rule-list">
         <label v-for="(_, index) in matchRules" :key="`match-${index}`"><span>{{ index + 1 }}</span><input v-model.trim="matchRules[index]" placeholder="描述需要特殊判断的岗位场景" /><button type="button" aria-label="删除规则" @click="matchRules.splice(index, 1)">删除</button></label>
       </div>

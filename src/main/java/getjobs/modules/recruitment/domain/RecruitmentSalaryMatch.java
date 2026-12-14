@@ -18,7 +18,17 @@ public final class RecruitmentSalaryMatch {
                                                             String salary) {
         if (requirement == null || !"specified".equals(requirement.state())
                 || "exclude".equals(requirement.strength()) || requirement.range() == null
-                || !"CNY/month".equals(requirement.range().unit()) || salary == null) {
+                || !"CNY/month".equals(requirement.range().unit())) {
+            return Optional.empty();
+        }
+        return overlapsMonthly(salary, requirement.range().min(), requirement.range().max())
+                .map(overlaps -> new IntentMatchResult.Check("requirements.salary", overlaps ? "matched" : "unmatched",
+                        overlaps ? "招聘月薪与意向区间有交集，可进一步沟通" : "招聘月薪与意向区间无交集", salary));
+    }
+
+    /** An empty result indicates an unknown or incomparable salary. Bounds are in yuan per month. */
+    public static Optional<Boolean> overlapsMonthly(String salary, BigDecimal from, BigDecimal to) {
+        if (salary == null) {
             return Optional.empty();
         }
         var parsed = MONTHLY_K.matcher(salary.strip());
@@ -31,10 +41,7 @@ public final class RecruitmentSalaryMatch {
         if (minimum.compareTo(maximum) > 0) {
             return Optional.empty();
         }
-        var intent = requirement.range();
-        boolean overlaps = (intent.min() == null || maximum.compareTo(intent.min()) >= 0)
-                && (intent.max() == null || minimum.compareTo(intent.max()) <= 0);
-        return Optional.of(new IntentMatchResult.Check("requirements.salary", overlaps ? "matched" : "unmatched",
-                overlaps ? "招聘月薪与意向区间有交集，可进一步沟通" : "招聘月薪与意向区间无交集", salary));
+        return Optional.of((from == null || maximum.compareTo(from) >= 0)
+                && (to == null || minimum.compareTo(to) <= 0));
     }
 }

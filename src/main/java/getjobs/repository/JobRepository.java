@@ -11,6 +11,7 @@ import org.springframework.data.repository.query.Param;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Stream;
 
 /** Persists the workspace job ledger and confirmed contact history. */
 public interface JobRepository extends JpaRepository<JobEntity, Long> {
@@ -40,20 +41,37 @@ public interface JobRepository extends JpaRepository<JobEntity, Long> {
     int markContactSucceeded(@Param("platform") String platform, @Param("jobId") String jobId,
             @Param("now") LocalDateTime now);
 
-    /** Searches workspace-visible job facts with all filters applied in the database. */
-    @Query("SELECT j FROM JobEntity j "
-            + "WHERE (:platform IS NULL OR LOWER(j.platform) = LOWER(:platform)) "
-            + "AND (:status IS NULL OR j.status = :status) "
-            + "AND (:contactedOnly = false OR j.status = 3 OR j.isContacted = true) "
-            + "AND (:keyword IS NULL "
-            + "OR LOWER(j.jobTitle) LIKE LOWER(CONCAT('%', :keyword, '%')) "
-            + "OR LOWER(j.companyName) LIKE LOWER(CONCAT('%', :keyword, '%')) "
-            + "OR LOWER(j.hrName) LIKE LOWER(CONCAT('%', :keyword, '%'))) ")
-    Page<JobEntity> search(@Param("platform") String platform,
-            @Param("status") Integer status,
-            @Param("keyword") String keyword,
-            @Param("contactedOnly") boolean contactedOnly,
-            Pageable pageable);
+    String LEDGER_FILTER = """
+            FROM JobEntity j
+            WHERE (:#{#filter.platform()} IS NULL OR LOWER(j.platform) = LOWER(:#{#filter.platform()}))
+            AND (:#{#filter.status()} IS NULL OR j.status = :#{#filter.status()})
+            AND (:#{#filter.contactedOnly()} = false OR j.status = 3 OR j.isContacted = true)
+            AND (:#{#filter.uncontactedOnly()} = false OR (COALESCE(j.status, 0) <> 3 AND COALESCE(j.isContacted, false) = false))
+            AND (:#{#filter.keyword()} IS NULL
+                OR LOWER(j.jobTitle) LIKE LOWER(CONCAT('%', :#{#filter.keyword()}, '%'))
+                OR LOWER(j.companyName) LIKE LOWER(CONCAT('%', :#{#filter.keyword()}, '%'))
+                OR LOWER(j.hrName) LIKE LOWER(CONCAT('%', :#{#filter.keyword()}, '%')))
+            AND (:#{#filter.city()} IS NULL
+                OR j.workCity LIKE CONCAT('%', :#{#filter.city()}, '%')
+                OR j.workArea LIKE CONCAT('%', :#{#filter.city()}, '%'))
+            AND (:#{#filter.experience()} IS NULL OR j.jobExperience = :#{#filter.experience()})
+            AND (:#{#filter.degree()} IS NULL OR j.jobDegree = :#{#filter.degree()})
+            AND (:#{#filter.industry()} IS NULL OR j.companyIndustry LIKE CONCAT('%', :#{#filter.industry()}, '%'))
+            """;
+
+    record LedgerFilter(String platform, Integer status, String keyword, boolean contactedOnly,
+            boolean uncontactedOnly, String city, String experience, String degree, String industry) { }
+
+    interface LedgerSalary {
+        Long getId();
+        String getSalaryDesc();
+    }
+
+    @Query("SELECT j " + LEDGER_FILTER)
+    Page<JobEntity> search(@Param("filter") LedgerFilter filter, Pageable pageable);
+
+    @Query("SELECT j.id AS id, j.salaryDesc AS salaryDesc " + LEDGER_FILTER + " ORDER BY j.id DESC")
+    Stream<LedgerSalary> streamLedgerSalaries(@Param("filter") LedgerFilter filter);
 
     /** Finds the newest persisted snapshot for one platform job identity. */
     List<JobEntity> findAllByPlatformAndEncryptJobIdOrderByCreatedAtDesc(String platform, String encryptJobId);

@@ -23,7 +23,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
 import java.net.URI;
-import java.nio.charset.StandardCharsets;
 
 /**
  * Deepseek API 专用 HTTP 客户端配置。
@@ -101,9 +100,7 @@ public class DeepseekApiHttpClientConfig {
                 }
             }
             if (HTTP_LOG.isDebugEnabled()) {
-                HTTP_LOG.debug("--> {} {}\nBody: {}",
-                        request.getMethod(), request.getURI(),
-                        new String(body, StandardCharsets.UTF_8));
+                HTTP_LOG.debug("--> {} {}", request.getMethod(), request.getURI());
             }
             return execution.execute(new ContentLengthOverridingRequest(request, body.length), body);
         }

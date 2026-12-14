@@ -56,7 +56,7 @@ public class SpringAiLlmClient implements LlmClient {
         }
         String finishReason = response.getResult().getMetadata().getFinishReason();
         if ("length".equalsIgnoreCase(finishReason)) {
-            throw new LlmResponseException("模型输出达到 token 或上下文上限，未返回完整 JSON；请缩短需求后重试");
+            throw new LlmResponseException.Truncated();
         }
         if (!"stop".equalsIgnoreCase(finishReason)) {
             throw new LlmResponseException("模型输出未正常结束，请重试");

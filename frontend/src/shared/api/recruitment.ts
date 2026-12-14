@@ -1,5 +1,5 @@
 export type WorkflowStatus = 'QUEUED' | 'RUNNING' | 'STOPPING' | 'CANCELLED' | 'AWAITING_CONFIRMATION' | 'BLOCKED' | 'COMPLETED' | 'FAILED';
-export type WorkflowStage = 'DISCOVER' | 'FILTER' | 'MATCH' | 'CONTACT';
+export type WorkflowStage = 'DISCOVER' | 'REGISTER' | 'FILTER' | 'MATCH' | 'CONTACT';
 
 export interface RecruitmentJob {
   platformJobId: string;
@@ -100,6 +100,13 @@ export interface IntentRequirement {
   evidence: string | null;
 }
 
+export interface PositionSuggestion {
+  name: string;
+  relation: 'synonym' | 'adjacent';
+  reason: string;
+  searchTerms: string[];
+}
+
 export interface IntentCard {
   schemaVersion: string;
   summary: string;
@@ -118,6 +125,7 @@ export interface BrowserSession {
   platformId: string;
   profile?: string;
   currentUrl: string;
+  reused?: boolean;
 }
 
 export interface BrowserSessionStatus {
@@ -125,6 +133,8 @@ export interface BrowserSessionStatus {
   currentUrl: string;
   recoveryAction: string | null;
 }
+
+export interface ExistingBrowserSession { sessionId: string; status: BrowserSessionStatus }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, {
@@ -237,4 +247,12 @@ export function openPlatformSession(platform: string): Promise<BrowserSession> {
 
 export function loadPlatformSessionStatus(platform: string, sessionId: string): Promise<BrowserSessionStatus> {
   return request(`/api/recruitment/platforms/${encodeURIComponent(platform)}/sessions/${encodeURIComponent(sessionId)}/status`);
+}
+
+export function loadCurrentPlatformSession(platform: string): Promise<ExistingBrowserSession | null> {
+  return request(`/api/recruitment/platforms/${encodeURIComponent(platform)}/sessions/current`);
+}
+
+export function restoreCachedPlatformSession(platform: string): Promise<ExistingBrowserSession | null> {
+  return request(`/api/recruitment/platforms/${encodeURIComponent(platform)}/sessions/restore`, { method: 'POST' });
 }

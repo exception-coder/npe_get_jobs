@@ -29,21 +29,23 @@ public class LlmRecruitmentGoalInterpreter implements RecruitmentGoalInterpreter
 
     @Override
     public String version() {
-        return "recruitment-intent-v2";
+        return "recruitment-intent-v3";
     }
 
     @Override
     public RecruitmentGoalConditions interpret(String rawGoal) {
         for (int attempt = 0; attempt < 2; attempt++) {
             try {
-                var card = codec.read(client.chatJson(List.of(LlmMessage.system(instructions),
+                var proposal = codec.readProposedIntent(client.chatJson(List.of(LlmMessage.system(instructions),
                         LlmMessage.user(codec.write(Map.of("rawInput", rawGoal))))));
+                var card = proposal.card();
                 card.requirements().values().stream().filter(value -> "specified".equals(value.state()))
                         .forEach(value -> requireSource(rawGoal, value.evidence()));
                 card.additionalRequirements().forEach(value -> requireSource(rawGoal, value.evidence()));
                 return new RecruitmentGoalConditions(card.summary(), card.searchTerms(), List.of(), null, null,
                         null, null, List.of(), List.of(), List.of(), List.of(), null,
-                        Map.of("intentCard", codec.write(card), "intentStatus", "draft"));
+                        Map.of("intentCard", codec.write(card), "intentStatus", "draft",
+                                "positionSuggestions", codec.write(proposal.suggestions())));
             } catch (LlmResponseException exception) {
                 throw new IllegalStateException(exception.getMessage() + "；原文已保留，尚未搜索", exception);
             } catch (RuntimeException exception) {

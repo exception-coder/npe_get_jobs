@@ -34,7 +34,7 @@ public class ResumeService {
      */
     @Transactional
     public ResumeResponse saveResume(ResumeSaveRequest request) {
-        log.info("保存简历，姓名：{}", request.getPersonalInfo() != null ? request.getPersonalInfo().getName() : "未知");
+        log.info("保存简历");
 
         Resume resume;
         if (request.getId() != null) {

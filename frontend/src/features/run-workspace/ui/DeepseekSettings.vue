@@ -2,7 +2,7 @@
   <section class="model-settings" aria-labelledby="model-settings-title" :aria-busy="loading || saving">
     <header>
       <div><h3 id="model-settings-title">模型服务 <span>当前生效：{{ activeProvider === 'custom' ? '自定义兼容服务' : 'DeepSeek' }}</span></h3>
-        <p>{{ loading ? '正在读取配置…' : configured ? `已配置 · ${savedModel} · 意向解析与 JD 匹配使用此模型` : '先配置 API Key，再解析你的求职需求。' }}</p>
+        <p>{{ loading ? '正在读取配置…' : configured ? `已配置 · ${savedModel} · 用于解析求职意向和匹配岗位` : '先配置 API Key，再解析你的求职需求。' }}</p>
       </div>
       <button v-if="!loading" type="button" :aria-expanded="expanded" @click="expanded = !expanded">{{ expanded ? '收起' : '配置模型' }}</button>
     </header>
@@ -93,8 +93,8 @@ async function readModels() {
     const result = await discoverProviderModels(probeInput(), controller.signal);
     if (listController !== controller) return;
     remoteModels.value = result.models;
-    listResult.value = result;
     if (result.ok && result.models.length === 1 && !customModel.value) customModel.value = result.models[0];
+    listResult.value = result;
   } catch (reason) {
     if (listController === controller) listResult.value = probeError(reason);
   } finally {
@@ -171,11 +171,11 @@ void load();
 <style scoped>
 .model-settings { margin: 20px 0; padding: 20px 0; border-block: 1px solid var(--line); color: var(--ink-strong); }
 header, footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-h3 { margin: 0; font-size: 16px; } h3 span { margin-left: 10px; font-size: 12px; font-weight: 400; color: var(--ink-muted); }
-p { margin: 8px 0 0; font-size: 12px; line-height: 1.6; } button { flex-shrink: 0; padding: 9px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink-strong); cursor: pointer; }
+h3 { margin: 0; font-size: 16px; } h3 span { margin-left: 10px; font-size: var(--meta-size); font-weight: 400; color: var(--ink-muted); }
+p { margin: 8px 0 0; font-size: var(--meta-size); line-height: 1.6; } button { flex-shrink: 0; padding: 9px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink-strong); cursor: pointer; }
 fieldset { border: 0; padding: 0; margin: 18px 0; display: grid; grid-template-columns: 1.3fr 1fr; align-items: start; gap: 16px; min-width: 0; }
-label { display: grid; gap: 8px; font-size: 12px; } input, select { width: 100%; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink-strong); font: inherit; }
-small { color: var(--ink-muted); font-size: 11px; line-height: 1.6; } footer button { background: var(--ink-strong); color: var(--surface); }
+label { display: grid; gap: 8px; font-size: var(--meta-size); } input, select { width: 100%; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink-strong); font: inherit; }
+small { color: var(--ink-muted); font-size: var(--meta-size); line-height: 1.6; } footer button { background: var(--accent); color: var(--surface); }
 .model-discovery { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; grid-column: 1 / -1; }
 .model-discovery label { flex: 1 1 180px; }
 .model-discovery p { flex-basis: 100%; margin: 0; }

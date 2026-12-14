@@ -23,6 +23,7 @@
         @input="updateGreeting(($event.target as HTMLTextAreaElement).value)"
       />
       <div class="character-count">{{ greeting.length }} / 500</div>
+      <p v-if="error" role="alert">{{ error }}</p>
       <fieldset v-if="draftOnly" class="image-options" :disabled="submitting || defaultsLoading">
         <legend>本次投递附件</legend>
         <label><input v-model="sendResumeImage" type="checkbox" /> 同时发送图片简历</label>
@@ -62,6 +63,7 @@ const props = defineProps<{
   preparation: ContactPreparation | null;
   submitting: boolean;
   draftOnly?: boolean;
+  error?: string;
 }>();
 
 const emit = defineEmits<{
@@ -119,18 +121,18 @@ watch(() => props.open, async (open) => {
 
 <style scoped lang="scss">
 .image-options { margin: 16px 0; padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
-.image-options legend { color: var(--ink-muted); font-size: 12px; }
+.image-options legend { color: var(--ink-muted); font-size: var(--meta-size); }
 .image-options input[type="text"] { width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink-strong); }
 .image-options input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .dialog-backdrop { position: fixed; z-index: 1400; inset: 0; display: grid; place-items: center; overflow-y: auto; padding: 20px; background: rgb(30 27 24 / 48%); backdrop-filter: blur(4px); }
 .confirm-dialog { position: relative; width: min(520px, 100%); padding: 30px; border-radius: 18px; background: var(--surface); box-shadow: var(--shadow-elevated); }
 .close-button { position: absolute; top: 18px; right: 18px; display: grid; width: 32px; height: 32px; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--ink-faint); cursor: pointer; }
-.confirm-dialog > span { color: var(--danger); font-size: 9px; font-weight: 750; letter-spacing: .1em; }
+.confirm-dialog > span { color: var(--danger); font-size: var(--meta-size); font-weight: 750; letter-spacing: .1em; }
 .confirm-dialog h3 { margin: 8px 0 20px; color: var(--ink-strong); font: 560 25px var(--font-display); }
 .selected-job { display: grid; gap: 4px; padding: 15px 16px; border-radius: 12px; background: var(--surface-subtle); }
-.selected-job small { color: var(--ink-faint); font-size: 10px; font-weight: 700; }.selected-job strong { color: var(--ink-strong); font-size: 14px; }.selected-job p { margin: 0; color: var(--ink-muted); font-size: 11px; }
-.readiness { display: flex; gap: 10px; margin: 12px 0 18px; padding: 12px 14px; border-radius: 11px; }.readiness > i { margin-top: 1px; font-size: 17px; }.readiness strong { font-size: 11px; }.readiness p { margin: 3px 0 0; font-size: 10px; line-height: 1.5; }.readiness.ready { background: color-mix(in srgb, var(--success) 10%, transparent); color: var(--success); }.readiness.blocked { background: color-mix(in srgb, var(--danger) 8%, transparent); color: var(--danger); }
-.confirm-dialog label { display: block; margin-bottom: 7px; color: var(--ink-strong); font-size: 11px; font-weight: 700; }.confirm-dialog textarea { width: 100%; min-height: 112px; resize: vertical; border: 1px solid var(--line); border-radius: 12px; outline: 0; background: white; padding: 12px 13px; color: var(--ink-strong); font: inherit; font-size: 12px; line-height: 1.6; }.confirm-dialog textarea:focus { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 9%, transparent); }.character-count { margin-top: 5px; color: var(--ink-faint); font-size: 9px; text-align: right; }.side-effect-note { display: flex; gap: 6px; margin: 14px 0 0; color: var(--ink-muted); font-size: 10px; line-height: 1.5; }
-.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 22px; }.dialog-actions button { display: inline-flex; min-height: 40px; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 20px; background: var(--surface-subtle); padding: 0 15px; color: var(--ink); font-size: 11px; font-weight: 700; cursor: pointer; }.dialog-actions button.confirm { background: var(--danger); color: white; }.dialog-actions button:disabled { cursor: not-allowed; opacity: .38; }
+.selected-job small { color: var(--ink-faint); font-size: var(--meta-size); font-weight: 700; }.selected-job strong { color: var(--ink-strong); font-size: var(--body-size); }.selected-job p { margin: 0; color: var(--ink-muted); font-size: var(--meta-size); }
+.readiness { display: flex; gap: 10px; margin: 12px 0 18px; padding: 12px 14px; border-radius: 11px; }.readiness > i { margin-top: 1px; font-size: 17px; }.readiness strong { font-size: var(--meta-size); }.readiness p { margin: 3px 0 0; font-size: var(--meta-size); line-height: 1.5; }.readiness.ready { background: color-mix(in srgb, var(--success) 10%, transparent); color: var(--success); }.readiness.blocked { background: color-mix(in srgb, var(--danger) 8%, transparent); color: var(--danger); }
+.confirm-dialog label { display: block; margin-bottom: 7px; color: var(--ink-strong); font-size: var(--meta-size); font-weight: 700; }.confirm-dialog textarea { width: 100%; min-height: 112px; resize: vertical; border: 1px solid var(--line); border-radius: 12px; outline: 0; background: white; padding: 12px 13px; color: var(--ink-strong); font: inherit; font-size: var(--meta-size); line-height: 1.6; }.confirm-dialog textarea:focus { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 9%, transparent); }.character-count { margin-top: 5px; color: var(--ink-faint); font-size: var(--meta-size); text-align: right; }.side-effect-note { display: flex; gap: 6px; margin: 14px 0 0; color: var(--ink-muted); font-size: var(--meta-size); line-height: 1.5; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 22px; }.dialog-actions button { display: inline-flex; min-height: 40px; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 20px; background: var(--surface-subtle); padding: 0 15px; color: var(--ink); font-size: var(--meta-size); font-weight: 700; cursor: pointer; }.dialog-actions button.confirm { background: var(--danger); color: white; }.dialog-actions button:disabled { cursor: not-allowed; opacity: .38; }
 @media (max-width: 600px) { .dialog-backdrop { align-items: end; padding: 0; }.confirm-dialog { width: 100%; max-height: 92vh; overflow-y: auto; border-radius: 20px 20px 0 0; padding: 24px 20px calc(22px + env(safe-area-inset-bottom)); }.dialog-actions { flex-direction: column-reverse; }.dialog-actions button { width: 100%; } }
 </style>

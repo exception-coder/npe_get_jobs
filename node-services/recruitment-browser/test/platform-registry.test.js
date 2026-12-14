@@ -123,6 +123,24 @@ test('BOSS session accepts authenticated markers even on a stale login URL', asy
   assert.equal(result.recoveryAction, null);
 });
 
+test('BOSS distinguishes a visible setup guide and an unrecognized page from logout', async () => {
+  const unavailableMarker = { first() { return this; }, isVisible: async () => false };
+  const guide = { first() { return this; }, isVisible: async () => true };
+  const page = {
+    url: () => 'https://www.zhipin.com/web/geek/jobs',
+    locator: () => unavailableMarker,
+    getByText: pattern => pattern === '工作经历' || pattern.test('2/6') ? guide : unavailableMarker,
+  };
+  const guideStatus = await boss.actions.sessionStatus({ page });
+  assert.equal(guideStatus.authenticated, false);
+  assert.equal(guideStatus.recoveryAction, 'COMPLETE_PLATFORM_GUIDE');
+
+  page.getByText = () => unavailableMarker;
+  const unknownStatus = await boss.actions.sessionStatus({ page });
+  assert.equal(unknownStatus.authenticated, false);
+  assert.equal(unknownStatus.recoveryAction, 'CHECK_PLATFORM_WINDOW');
+});
+
 test('BOSS search refuses to navigate before authentication', async () => {
   let navigated = false;
   const page = {
