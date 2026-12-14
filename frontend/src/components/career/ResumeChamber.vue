@@ -1,20 +1,22 @@
 <template>
   <section
     class="chamber-module"
-    :class="{ dragging: isDragging, active: isParsingOrOptimizing, absorbed: hasAbsorbed }"
-    aria-label="简历吸收舱"
+    :class="{ dragging: isDragging, hovered: isHovered, active: isParsingOrOptimizing, absorbed: hasAbsorbed }"
+    aria-label="3D 简历吸收舱"
+    @pointerenter="onHover(true)"
+    @pointerleave="onHover(false)"
     @dragover.prevent="onDragOver"
     @dragleave.prevent="onDragLeave"
     @drop.prevent="onDrop"
   >
     <div class="chamber-stage" ref="shellEl">
-      <!-- Real Three.js PBR 3D Cylindrical Glass Chamber -->
+      <!-- Real Three.js Luxury Industrial 3D Quartz-Glass Chamber -->
       <div ref="chamberCanvasHost" class="chamber-canvas" aria-hidden="true" />
 
-      <!-- Floor emerald light pool reflection under the silver base -->
-      <div class="chamber-floor-reflection" aria-hidden="true" />
+      <!-- Volumetric emerald floor caustic projection under pedestal -->
+      <div class="chamber-floor-caustic" :class="{ intense: isParsingOrOptimizing || isDragging }" aria-hidden="true" />
 
-      <!-- Fallback glass silhouette only if WebGL is unavailable -->
+      <!-- Fallback silhouette only if WebGL is unavailable -->
       <div v-if="!webglReady" class="chamber-fallback-glass" aria-hidden="true">
         <div class="cap-top"><span class="plasma-ring" /></div>
         <div class="glass-body">
@@ -26,7 +28,7 @@
         <div class="cap-bottom"><span class="plasma-ring" /></div>
       </div>
 
-      <!-- Invisible full-cylinder drag & click hotspot -->
+      <!-- Full-cylinder drag & click hotspot -->
       <input
         ref="fileInput"
         type="file"
@@ -44,7 +46,7 @@
         @click="openFilePicker"
       />
 
-      <!-- Zero-Resume Quick Start Popover (only appears when user switches to 无简历速投) -->
+      <!-- Zero-Resume Quick Start Popover -->
       <Transition name="quick-pop">
         <form v-if="store.inputMode === 'quick'" class="quick-form" @submit.prevent="store.submitQuickStart()">
           <div class="quick-head">
@@ -93,7 +95,7 @@
         </form>
       </Transition>
 
-      <!-- Iconic Glass Status Capsule seated inside lower cylinder (matches screenshot's "AI 解析中 ...") -->
+      <!-- Sculpted Obsidian-Emerald Telemetry Status Pill seated cleanly above lower pedestal -->
       <button
         type="button"
         class="chamber-status-pill"
@@ -101,14 +103,16 @@
         :disabled="isBusy"
         @click="store.inputMode === 'upload' ? openFilePicker() : undefined"
       >
-        <span v-if="isParsingOrOptimizing" class="pill-spinner" aria-hidden="true" />
-        <i v-else-if="hasAbsorbed" class="mdi mdi-check-circle" aria-hidden="true" />
-        <i v-else class="mdi mdi-upload" aria-hidden="true" />
+        <span v-if="isParsingOrOptimizing" class="eq-bars" aria-hidden="true">
+          <i /><i /><i />
+        </span>
+        <i v-else-if="hasAbsorbed" class="mdi mdi-check-decagram" aria-hidden="true" />
+        <i v-else class="mdi mdi-tray-arrow-down" aria-hidden="true" />
         <span>{{ statusLabel }}</span>
       </button>
     </div>
 
-    <!-- Clean Minimal Control Dock BELOW the gleaming 3D cylinder base (never blocks the 3D metal lid) -->
+    <!-- Clean Floating Action Dock beneath the metallic pedestal -->
     <div class="chamber-dock" role="group" aria-label="快捷入口">
       <button
         type="button"
@@ -157,6 +161,7 @@ const fileInput = ref<HTMLInputElement | null>(null);
 const chamberCanvasHost = ref<HTMLElement | null>(null);
 const shellEl = ref<HTMLElement | null>(null);
 const isDragging = ref(false);
+const isHovered = ref(false);
 const webglReady = ref(false);
 
 const isBusy = computed(() => ['absorbing', 'parsing', 'optimizing', 'launching'].includes(store.phase));
@@ -165,11 +170,12 @@ const hasAbsorbed = computed(() => store.hasResumeReady);
 const displayFileName = computed(() => store.uploadedFileName || '简历.pdf');
 
 const statusLabel = computed(() => {
-  if (store.phase === 'absorbing') return '正在吸入简历…';
-  if (store.phase === 'parsing') return 'AI 解析中 ...';
-  if (store.phase === 'optimizing') return `AI 解析中 ${store.optimizationProgress}%`;
+  if (store.phase === 'absorbing') return '舱门已开启 · 吸入中';
+  if (store.phase === 'parsing') return 'AI 量子解析中 ...';
+  if (store.phase === 'optimizing') return `数据重塑 ${store.optimizationProgress}%`;
   if (store.hasResumeReady) return `已解析 · ${displayFileName.value}`;
-  if (isDragging.value) return '松开以吸入解析舱';
+  if (isDragging.value) return '松开即可吸入解析舱';
+  if (isHovered.value) return '点击或拖入 PDF 简历';
   return '拖入简历.pdf';
 });
 
@@ -177,13 +183,20 @@ function openFilePicker() {
   fileInput.value?.click();
 }
 
+function onHover(state: boolean) {
+  isHovered.value = state;
+  animateCapAperture(state || isDragging.value || isParsingOrOptimizing.value);
+}
+
 function onDragOver() {
   if (isBusy.value) return;
   isDragging.value = true;
+  animateCapAperture(true);
 }
 
 function onDragLeave() {
   isDragging.value = false;
+  animateCapAperture(isHovered.value || isParsingOrOptimizing.value);
 }
 
 function onDrop(event: DragEvent) {
@@ -203,7 +216,7 @@ function onFileSelect(event: Event) {
   input.value = '';
 }
 
-// --- Studio PBR Three.js 3D Cylindrical Glass Chamber ---
+// --- Luxury Industrial 3D Quantum-Glass Chamber (Three.js PBR + GLSL) ---
 let renderer: THREE.WebGLRenderer | null = null;
 let scene: THREE.Scene | null = null;
 let camera: THREE.PerspectiveCamera | null = null;
@@ -211,19 +224,29 @@ let envRT: THREE.WebGLRenderTarget | null = null;
 let rafId: number | null = null;
 let resizeObserver: ResizeObserver | null = null;
 
+let chamberRoot: THREE.Group | null = null;
+let topCapGroup: THREE.Group | null = null;
 let docGroup: THREE.Group | null = null;
 let docFrontMat: THREE.MeshBasicMaterial | null = null;
 let docTexture: THREE.CanvasTexture | null = null;
-let scanRing: THREE.Mesh | null = null;
+let hudRingTexture: THREE.CanvasTexture | null = null;
+
+let scanCurtain: THREE.Mesh | null = null;
+let scanBeamRing: THREE.Mesh | null = null;
+let hudDialTop: THREE.Mesh | null = null;
+let hudDialBottom: THREE.Mesh | null = null;
 let gyroRingA: THREE.Mesh | null = null;
 let gyroRingB: THREE.Mesh | null = null;
-let innerParticles: THREE.Points | null = null;
 let topHaloGroup: THREE.Group | null = null;
 let bottomHaloGroup: THREE.Group | null = null;
+
 let coneUniforms: { uIntensity: THREE.IUniform<number>; uTime: THREE.IUniform<number> } | null = null;
-let glassUniforms: { uEnergy: THREE.IUniform<number>; uHover: THREE.IUniform<number> } | null = null;
+let glassUniforms: { uEnergy: THREE.IUniform<number>; uHover: THREE.IUniform<number>; uTime: THREE.IUniform<number> } | null = null;
+let helixUniforms: { uTime: THREE.IUniform<number>; uSpeed: THREE.IUniform<number>; uIntensity: THREE.IUniform<number>; uPixelRatio: THREE.IUniform<number> } | null = null;
+
 let pointerX = 0;
 let pointerY = 0;
+const clock = new THREE.Clock();
 
 function onChamberPointer(e: PointerEvent) {
   if (store.reducedMotion) return;
@@ -231,8 +254,17 @@ function onChamberPointer(e: PointerEvent) {
   pointerY = (e.clientY / Math.max(window.innerHeight, 1) - 0.5) * 2;
 }
 
-const clock = new THREE.Clock();
+function animateCapAperture(open: boolean) {
+  if (!topCapGroup || store.reducedMotion) return;
+  gsap.to(topCapGroup.position, {
+    y: open ? 2.18 : 1.98,
+    duration: open ? 0.55 : 0.72,
+    ease: open ? 'power3.out' : 'elastic.out(1, 0.7)',
+    overwrite: 'auto',
+  });
+}
 
+// Volumetric emerald plasma god-ray shaft inside the cylinder
 const VOLUMETRIC_CONE_VERT = /* glsl */ `
   varying vec2 vUv;
   varying vec3 vNormal;
@@ -256,20 +288,20 @@ const VOLUMETRIC_CONE_FRAG = /* glsl */ `
   void main() {
     vec3 n = normalize(vNormal);
     vec3 v = normalize(vViewPos);
-    float edgeFade = pow(abs(dot(n, v)), 1.35);
+    float edgeFade = pow(abs(dot(n, v)), 1.55);
 
-    // Brightest near top & bottom emitters, soft translucent mist in center
-    float topShaft = pow(smoothstep(0.32, 1.0, vUv.y), 1.9);
-    float bottomShaft = pow(smoothstep(0.68, 0.0, vUv.y), 2.0);
-    float shimmer = 0.88 + 0.12 * sin(vUv.y * 12.0 - uTime * 3.0);
+    float topShaft = pow(smoothstep(0.28, 1.0, vUv.y), 2.1);
+    float bottomShaft = pow(smoothstep(0.72, 0.0, vUv.y), 2.2);
+    float causticBand = 0.86 + 0.14 * sin(vUv.x * 24.0 + uTime * 1.4) * sin(vUv.y * 10.0 - uTime * 2.2);
 
-    vec3 col = mix(vec3(0.0, 0.82, 0.49), vec3(0.76, 1.0, 0.90), max(topShaft, bottomShaft) * 0.65);
-    float alpha = (topShaft * 0.42 + bottomShaft * 0.36) * edgeFade * shimmer * uIntensity;
+    vec3 col = mix(vec3(0.0, 0.84, 0.50), vec3(0.84, 1.0, 0.94), max(topShaft, bottomShaft) * 0.72);
+    float alpha = (topShaft * 0.44 + bottomShaft * 0.38) * edgeFade * causticBand * uIntensity;
     if (alpha < 0.004) discard;
     gl_FragColor = vec4(col, alpha);
   }
 `;
 
+// Thick studio quartz-glass wall shader with fluted specular softboxes + animated caustic shimmer
 const GLASS_VERT = /* glsl */ `
   varying vec3 vNormal;
   varying vec3 vViewPos;
@@ -286,6 +318,7 @@ const GLASS_VERT = /* glsl */ `
 const GLASS_FRAG = /* glsl */ `
   uniform float uEnergy;
   uniform float uHover;
+  uniform float uTime;
   varying vec3 vNormal;
   varying vec3 vViewPos;
   varying vec2 vUv;
@@ -293,88 +326,175 @@ const GLASS_FRAG = /* glsl */ `
   void main() {
     vec3 n = normalize(vNormal);
     vec3 v = normalize(vViewPos);
-    float fresnel = pow(1.0 - abs(dot(n, v)), 2.8);
+    float fresnel = pow(1.0 - abs(dot(n, v)), 2.5);
 
-    // Crisp studio softbox vertical reflection bars on left & right cylinder walls
-    float barLeft = exp(-pow((vUv.x - 0.14) * 20.0, 2.0)) * 0.62
-                  + exp(-pow((vUv.x - 0.21) * 32.0, 2.0)) * 0.26;
-    float barRight = exp(-pow((vUv.x - 0.85) * 22.0, 2.0)) * 0.54
-                   + exp(-pow((vUv.x - 0.78) * 34.0, 2.0)) * 0.22;
+    // Studio softbox crisp vertical glass highlights on left & right walls
+    float barLeft = exp(-pow((vUv.x - 0.12) * 24.0, 2.0)) * 0.78
+                  + exp(-pow((vUv.x - 0.19) * 42.0, 2.0)) * 0.34;
+    float barRight = exp(-pow((vUv.x - 0.87) * 26.0, 2.0)) * 0.68
+                   + exp(-pow((vUv.x - 0.80) * 44.0, 2.0)) * 0.28;
     float specular = barLeft + barRight;
 
+    // Delicate animated emerald caustic wave sliding gently across glass wall
+    float caustic = pow(max(0.0, sin(vUv.y * 14.0 - uTime * 1.8 + sin(vUv.x * 12.0) * 0.7)), 6.0) * 0.18 * (0.4 + uEnergy * 0.8);
+
     // Emerald refractive edge bounce near top & bottom metallic collars
-    float capGlow = (exp(-pow((vUv.y - 0.97) * 9.0, 2.0)) + exp(-pow((vUv.y - 0.03) * 9.0, 2.0))) * (0.45 + uEnergy * 0.55);
+    float capGlow = (exp(-pow((vUv.y - 0.975) * 11.0, 2.0)) + exp(-pow((vUv.y - 0.025) * 11.0, 2.0))) * (0.55 + uEnergy * 0.65);
 
-    vec3 rimCol = mix(vec3(0.86, 0.96, 0.95), vec3(0.0, 0.84, 0.50), capGlow * 0.65 + uHover * 0.3);
-    vec3 col = mix(rimCol, vec3(1.0), clamp(fresnel * 0.8 + specular * 0.95, 0.0, 1.0));
+    // Subtle dark titanium rim depth right at the outermost silhouette edge for thick-quartz realism
+    float thickEdge = smoothstep(0.68, 0.96, fresnel);
+    vec3 edgeTint = mix(vec3(0.76, 0.92, 0.90), vec3(0.0, 0.86, 0.52), clamp(capGlow * 0.68 + uHover * 0.28 + caustic, 0.0, 1.0));
+    vec3 col = mix(edgeTint, vec3(1.0), clamp(fresnel * 0.76 + specular * 0.96, 0.0, 1.0));
+    col = mix(col, vec3(0.55, 0.74, 0.72), thickEdge * 0.24);
 
-    // Keep cylinder center crystal-clear so the floating 3D PDF slab pops sharply
-    float alpha = clamp(0.05 + fresnel * 0.52 + specular * 0.42 + capGlow * 0.25, 0.04, 0.78);
+    float alpha = clamp(0.04 + fresnel * 0.56 + specular * 0.44 + capGlow * 0.30 + caustic, 0.03, 0.84);
     gl_FragColor = vec4(col, alpha);
   }
 `;
 
+// Double-helix emerald data vortex particles rising around the floating 3D PDF tablet
+const HELIX_VERT = /* glsl */ `
+  uniform float uTime;
+  uniform float uSpeed;
+  uniform float uIntensity;
+  uniform float uPixelRatio;
+
+  attribute float aPhase;
+  attribute float aStrand;
+  attribute float aRadius;
+  attribute float aSize;
+
+  varying float vAlpha;
+  varying float vHot;
+
+  void main() {
+    float t = fract(aPhase + uTime * uSpeed);
+    float y = mix(-1.62, 1.62, t);
+    float angle = t * 12.566 + uTime * (1.2 + uSpeed * 4.5) + aStrand * 3.14159;
+
+    // Slight hourglass pinch near center resume tablet
+    float waist = 0.86 + 0.18 * abs(y / 1.62);
+    float r = aRadius * waist;
+    vec3 pos = vec3(cos(angle) * r, y, sin(angle) * r);
+
+    vec4 mvPos = modelViewMatrix * vec4(pos, 1.0);
+    gl_Position = projectionMatrix * mvPos;
+
+    float fade = smoothstep(0.0, 0.16, t) * smoothstep(1.0, 0.84, t);
+    float twinkle = 0.65 + 0.35 * sin(uTime * 6.0 + aPhase * 30.0);
+    gl_PointSize = clamp(aSize * twinkle * uPixelRatio * (16.0 / max(-mvPos.z, 1.0)), 2.0, 22.0);
+    vAlpha = fade * twinkle * uIntensity;
+    vHot = aStrand;
+  }
+`;
+
+const HELIX_FRAG = /* glsl */ `
+  varying float vAlpha;
+  varying float vHot;
+
+  void main() {
+    vec2 uv = gl_PointCoord - vec2(0.5);
+    float d = length(uv);
+    if (d > 0.5) discard;
+    float soft = smoothstep(0.5, 0.0, d);
+    float core = smoothstep(0.22, 0.0, d);
+    vec3 base = mix(vec3(0.0, 0.86, 0.52), vec3(0.62, 1.0, 0.88), vHot * 0.55 + core * 0.45);
+    vec3 col = mix(base, vec3(1.0), core * 0.72);
+    gl_FragColor = vec4(col, soft * vAlpha);
+  }
+`;
+
+// Crisp rounded-corner holographic resume face texture (alpha masked to match beveled 3D slab!)
 function renderResumeCardTexture(label: string): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 640;
   const ctx = canvas.getContext('2d')!;
-
   ctx.clearRect(0, 0, 512, 640);
 
-  // Crisp glossy acrylic white surface
+  const r = 46;
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(12, 12, 488, 616, r);
+  ctx.clip();
+
+  // Frosted pearl-white ceramic gradient
   const grad = ctx.createLinearGradient(0, 0, 512, 640);
   grad.addColorStop(0, '#ffffff');
   grad.addColorStop(0.55, '#f6fcf9');
-  grad.addColorStop(1, '#e1f4ec');
+  grad.addColorStop(1, '#dcf3ea');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 512, 640);
 
-  // Subtle folded top-right dog-ear highlight
+  // Subtle folded top-right translucent corner
   ctx.beginPath();
-  ctx.moveTo(392, 0);
-  ctx.lineTo(512, 120);
-  ctx.lineTo(392, 120);
+  ctx.moveTo(378, 12);
+  ctx.lineTo(500, 134);
+  ctx.lineTo(378, 134);
   ctx.closePath();
-  ctx.fillStyle = '#cdece0';
+  ctx.fillStyle = '#c4ebd9';
   ctx.fill();
 
-  // Inner document glyph frame
-  ctx.fillStyle = 'rgba(0, 200, 117, 0.10)';
+  // Top emerald micro status dots
+  ctx.fillStyle = '#00c875';
   ctx.beginPath();
-  ctx.roundRect(156, 122, 200, 148, 28);
+  ctx.arc(62, 64, 8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(0, 200, 117, 0.35)';
+  ctx.beginPath();
+  ctx.arc(88, 64, 8, 0, Math.PI * 2);
   ctx.fill();
 
-  // Vibrant emerald PDF pill
-  const pillGrad = ctx.createLinearGradient(176, 168, 336, 240);
-  pillGrad.addColorStop(0, '#09D980');
-  pillGrad.addColorStop(1, '#009656');
+  // Soft emerald icon card backdrop
+  ctx.fillStyle = 'rgba(0, 200, 117, 0.11)';
+  ctx.beginPath();
+  ctx.roundRect(150, 132, 212, 152, 30);
+  ctx.fill();
+
+  // Glossy emerald PDF seal
+  const pillGrad = ctx.createLinearGradient(176, 174, 336, 246);
+  pillGrad.addColorStop(0, '#14e38c');
+  pillGrad.addColorStop(1, '#009152');
   ctx.fillStyle = pillGrad;
   ctx.beginPath();
-  ctx.roundRect(178, 174, 156, 68, 18);
+  ctx.roundRect(178, 176, 156, 70, 18);
   ctx.fill();
 
   ctx.fillStyle = '#ffffff';
   ctx.font = '800 36px Inter, "PingFang SC", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('PDF', 256, 210);
+  ctx.fillText('PDF', 256, 213);
 
-  // Crisp filename label
+  // High-contrast dark title
   const shortLabel = label.length > 11 ? `${label.slice(0, 10)}…` : label;
-  ctx.fillStyle = '#102A30';
+  ctx.fillStyle = '#0d262c';
   ctx.font = shortLabel.length > 7
-    ? '700 36px Inter, "PingFang SC", sans-serif'
-    : '700 46px Inter, "PingFang SC", sans-serif';
-  ctx.fillText(shortLabel, 256, 338, 410);
+    ? '700 35px Inter, "PingFang SC", sans-serif'
+    : '800 44px Inter, "PingFang SC", sans-serif';
+  ctx.fillText(shortLabel, 256, 344, 396);
 
-  // Minimal clean lines
-  ctx.fillStyle = 'rgba(16, 42, 48, 0.14)';
+  // Sculpted structured resume bars (with emerald accent bar)
+  ctx.fillStyle = '#00c875';
   ctx.beginPath();
-  ctx.roundRect(108, 418, 296, 18, 9);
-  ctx.roundRect(142, 460, 228, 18, 9);
-  ctx.roundRect(174, 502, 164, 18, 9);
+  ctx.roundRect(112, 412, 92, 16, 8);
   ctx.fill();
+
+  ctx.fillStyle = 'rgba(16, 42, 48, 0.16)';
+  ctx.beginPath();
+  ctx.roundRect(216, 412, 184, 16, 8);
+  ctx.roundRect(112, 454, 288, 16, 8);
+  ctx.roundRect(152, 496, 208, 16, 8);
+  ctx.fill();
+
+  // Crisp luminous border
+  ctx.strokeStyle = 'rgba(0, 200, 117, 0.32)';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.roundRect(14, 14, 484, 612, r - 2);
+  ctx.stroke();
+
+  ctx.restore();
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -383,73 +503,136 @@ function renderResumeCardTexture(label: string): THREE.CanvasTexture {
   return tex;
 }
 
-function createSteppedMetalCap(isTop: boolean): THREE.LatheGeometry {
-  // Sculpted machined-silver stepped cylinder flange profile
-  const pts: THREE.Vector2[] = isTop
-    ? [
-        new THREE.Vector2(0.0, 0.24),
-        new THREE.Vector2(1.12, 0.24),
-        new THREE.Vector2(1.18, 0.20),
-        new THREE.Vector2(1.18, 0.14),
-        new THREE.Vector2(1.36, 0.12),
-        new THREE.Vector2(1.44, 0.06),
-        new THREE.Vector2(1.44, -0.14),
-        new THREE.Vector2(1.38, -0.20),
-        new THREE.Vector2(1.18, -0.20),
-        new THREE.Vector2(1.12, -0.12),
-        new THREE.Vector2(0.0, -0.12),
-      ]
-    : [
-        new THREE.Vector2(0.0, 0.14),
-        new THREE.Vector2(1.14, 0.14),
-        new THREE.Vector2(1.20, 0.20),
-        new THREE.Vector2(1.38, 0.20),
-        new THREE.Vector2(1.46, 0.14),
-        new THREE.Vector2(1.46, -0.06),
-        new THREE.Vector2(1.56, -0.12),
-        new THREE.Vector2(1.56, -0.24),
-        new THREE.Vector2(1.48, -0.28),
-        new THREE.Vector2(0.0, -0.28),
-      ];
-  return new THREE.LatheGeometry(pts, 72);
+// Precision circular holographic HUD calibration dial texture
+function createHudDialTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d')!;
+  ctx.clearRect(0, 0, 512, 512);
+
+  const cx = 256;
+  const cy = 256;
+
+  // Segmented precision emerald outer arcs
+  ctx.strokeStyle = 'rgba(0, 232, 135, 0.72)';
+  ctx.lineWidth = 5;
+  for (let i = 0; i < 4; i++) {
+    const start = i * (Math.PI / 2) + 0.18;
+    const end = start + Math.PI / 2 - 0.36;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 224, start, end);
+    ctx.stroke();
+  }
+
+  // Fine radial calibration ticks
+  for (let i = 0; i < 48; i++) {
+    const angle = (i / 48) * Math.PI * 2;
+    const major = i % 6 === 0;
+    const r0 = major ? 186 : 196;
+    const r1 = 210;
+    ctx.strokeStyle = major ? 'rgba(216, 255, 238, 0.92)' : 'rgba(0, 218, 128, 0.42)';
+    ctx.lineWidth = major ? 3.5 : 2;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(angle) * r0, cy + Math.sin(angle) * r0);
+    ctx.lineTo(cx + Math.cos(angle) * r1, cy + Math.sin(angle) * r1);
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
 }
 
-function createPlasmaHalo(): THREE.Group {
+function createPrecisionTitaniumCap(isTop: boolean): THREE.LatheGeometry {
+  // Multi-tiered precision CNC-machined aerospace aluminum/titanium bevels
+  const pts: THREE.Vector2[] = isTop
+    ? [
+        new THREE.Vector2(0.0, 0.30),
+        new THREE.Vector2(0.98, 0.30),
+        new THREE.Vector2(1.06, 0.25),
+        new THREE.Vector2(1.06, 0.18),
+        new THREE.Vector2(1.26, 0.16),
+        new THREE.Vector2(1.36, 0.10),
+        new THREE.Vector2(1.44, 0.04),
+        new THREE.Vector2(1.44, -0.05),
+        new THREE.Vector2(1.40, -0.08),
+        new THREE.Vector2(1.44, -0.11),
+        new THREE.Vector2(1.44, -0.19),
+        new THREE.Vector2(1.35, -0.24),
+        new THREE.Vector2(1.16, -0.24),
+        new THREE.Vector2(1.10, -0.14),
+        new THREE.Vector2(0.0, -0.14),
+      ]
+    : [
+        new THREE.Vector2(0.0, 0.16),
+        new THREE.Vector2(1.12, 0.16),
+        new THREE.Vector2(1.18, 0.24),
+        new THREE.Vector2(1.36, 0.24),
+        new THREE.Vector2(1.45, 0.18),
+        new THREE.Vector2(1.45, 0.08),
+        new THREE.Vector2(1.41, 0.05),
+        new THREE.Vector2(1.46, 0.01),
+        new THREE.Vector2(1.46, -0.08),
+        new THREE.Vector2(1.58, -0.15),
+        new THREE.Vector2(1.58, -0.27),
+        new THREE.Vector2(1.50, -0.32),
+        new THREE.Vector2(0.0, -0.32),
+      ];
+  return new THREE.LatheGeometry(pts, 80);
+}
+
+function createPlasmaAperture(): THREE.Group {
   const group = new THREE.Group();
-  // Deep dark-emerald reflective cavity disc for high contrast bloom
+
+  // Deep obsidian-emerald optical reflector cavity
   const cavity = new THREE.Mesh(
-    new THREE.CircleGeometry(1.14, 48),
+    new THREE.CircleGeometry(1.12, 64),
     new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#072c20'),
-      metalness: 0.72,
-      roughness: 0.2,
+      color: new THREE.Color('#06241b'),
+      metalness: 0.82,
+      roughness: 0.16,
     }),
   );
   cavity.rotation.x = -Math.PI / 2;
   group.add(cavity);
 
-  // Outer emerald neon halo
-  const outerRing = new THREE.Mesh(
-    new THREE.TorusGeometry(0.68, 0.10, 20, 64),
+  // Brushed dark-titanium inner turbine ring
+  const irisRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.92, 0.055, 16, 64),
+    new THREE.MeshStandardMaterial({
+      color: new THREE.Color('#1a3b36'),
+      metalness: 0.88,
+      roughness: 0.22,
+    }),
+  );
+  irisRing.rotation.x = Math.PI / 2;
+  irisRing.position.y = 0.02;
+  group.add(irisRing);
+
+  // Outer vibrant emerald plasma bloom ring
+  const outerBloom = new THREE.Mesh(
+    new THREE.TorusGeometry(0.66, 0.105, 22, 64),
     new THREE.MeshBasicMaterial({
-      color: new THREE.Color('#00E887'),
+      color: new THREE.Color('#00EB89'),
       transparent: true,
       opacity: 0.92,
     }),
   );
-  outerRing.rotation.x = Math.PI / 2;
-  outerRing.position.y = 0.02;
-  group.add(outerRing);
+  outerBloom.rotation.x = Math.PI / 2;
+  outerBloom.position.y = 0.03;
+  group.add(outerBloom);
 
-  // Blinding white-mint inner plasma core
+  // Pure white-mint hot plasma filament core
   const innerCore = new THREE.Mesh(
-    new THREE.TorusGeometry(0.68, 0.042, 16, 64),
+    new THREE.TorusGeometry(0.66, 0.042, 16, 64),
     new THREE.MeshBasicMaterial({
-      color: new THREE.Color('#EEFFF7'),
+      color: new THREE.Color('#F2FFF9'),
     }),
   );
   innerCore.rotation.x = Math.PI / 2;
-  innerCore.position.y = 0.04;
+  innerCore.position.y = 0.05;
   group.add(innerCore);
 
   return group;
@@ -458,8 +641,8 @@ function createPlasmaHalo(): THREE.Group {
 function initChamber3D() {
   if (!chamberCanvasHost.value) return;
   try {
-    const width = Math.max(chamberCanvasHost.value.clientWidth, 260);
-    const height = Math.max(chamberCanvasHost.value.clientHeight, 360);
+    const width = Math.max(chamberCanvasHost.value.clientWidth, 280);
+    const height = Math.max(chamberCanvasHost.value.clientHeight, 380);
 
     renderer = new THREE.WebGLRenderer({
       antialias: store.performanceTier !== 'low',
@@ -470,105 +653,211 @@ function initChamber3D() {
     renderer.setSize(width, height);
     renderer.setClearColor(0x000000, 0);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.18;
+    renderer.toneMappingExposure = 1.15;
     chamberCanvasHost.value.appendChild(renderer.domElement);
 
     scene = new THREE.Scene();
 
-    // Real studio HDRI lighting via RoomEnvironment so metallic silver gleams like anodized chrome
     const pmrem = new THREE.PMREMGenerator(renderer);
     envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
     scene.environment = envRT.texture;
     pmrem.dispose();
 
-    camera = new THREE.PerspectiveCamera(32, width / height, 0.1, 50);
-    camera.position.set(0, 0.62, 8.65);
-    camera.lookAt(0, -0.04, 0);
+    camera = new THREE.PerspectiveCamera(31, width / height, 0.1, 50);
+    camera.position.set(0, 0.64, 8.85);
+    camera.lookAt(0, -0.02, 0);
 
-    const keyLight = new THREE.DirectionalLight(0xffffff, 2.2);
-    keyLight.position.set(4, 6, 6);
+    // Sculpted 3-point + emerald core studio lighting
+    const keyLight = new THREE.DirectionalLight(0xffffff, 2.5);
+    keyLight.position.set(4.5, 6.5, 6);
     scene.add(keyLight);
 
-    const fillLight = new THREE.DirectionalLight(0xdaf7eb, 1.4);
-    fillLight.position.set(-5, 2, 4);
-    scene.add(fillLight);
+    const coolRim = new THREE.DirectionalLight(0xcbe8ee, 1.5);
+    coolRim.position.set(-5.5, 3, -3);
+    scene.add(coolRim);
 
-    const topEmerald = new THREE.PointLight(0x00e887, 4.5, 9);
-    topEmerald.position.set(0, 1.65, 0.5);
+    const topEmerald = new THREE.PointLight(0x00eb89, 5.2, 10);
+    topEmerald.position.set(0, 1.62, 0.45);
     scene.add(topEmerald);
 
-    const bottomEmerald = new THREE.PointLight(0x00e887, 4.2, 9);
-    bottomEmerald.position.set(0, -1.65, 0.5);
+    const bottomEmerald = new THREE.PointLight(0x00eb89, 4.8, 10);
+    bottomEmerald.position.set(0, -1.62, 0.45);
     scene.add(bottomEmerald);
 
-    // Sculpted Brushed Silver-Chrome Top & Bottom Caps
-    const silverMat = new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#eef4f5'),
-      metalness: 0.85,
-      roughness: 0.18,
-      envMapIntensity: 1.45,
+    chamberRoot = new THREE.Group();
+    scene.add(chamberRoot);
+
+    // High-contrast anodized brushed silver-titanium material
+    const titaniumMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color('#dfe9ec'),
+      metalness: 0.90,
+      roughness: 0.16,
+      envMapIntensity: 1.55,
     });
 
-    const topCap = new THREE.Mesh(createSteppedMetalCap(true), silverMat);
-    topCap.position.y = 1.98;
-    scene.add(topCap);
+    const darkChromeMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color('#32484d'),
+      metalness: 0.92,
+      roughness: 0.22,
+      envMapIntensity: 1.35,
+    });
 
-    const bottomCap = new THREE.Mesh(createSteppedMetalCap(false), silverMat);
-    bottomCap.position.y = -1.96;
-    scene.add(bottomCap);
-
-    // Precision glowing emerald accent seams milled into top & bottom titanium collars
-    const seamMat = new THREE.MeshBasicMaterial({ color: '#2effa4', transparent: true, opacity: 0.72 });
-    const topSeam = new THREE.Mesh(new THREE.TorusGeometry(1.44, 0.018, 12, 64), seamMat);
-    topSeam.rotation.x = Math.PI / 2;
-    topSeam.position.y = 1.92;
-    scene.add(topSeam);
-
-    const bottomSeam = new THREE.Mesh(new THREE.TorusGeometry(1.46, 0.018, 12, 64), seamMat);
-    bottomSeam.rotation.x = Math.PI / 2;
-    bottomSeam.position.y = -1.90;
-    scene.add(bottomSeam);
-
-    // Recessed Dark-Emerald Plasma Emitter Halos
-    topHaloGroup = createPlasmaHalo();
-    topHaloGroup.position.y = 1.78;
-    topHaloGroup.rotation.x = Math.PI;
-    scene.add(topHaloGroup);
-
-    bottomHaloGroup = createPlasmaHalo();
-    bottomHaloGroup.position.y = -1.78;
-    scene.add(bottomHaloGroup);
-
-    // Volumetric Vertical Emerald Light Shaft inside Chamber
-    coneUniforms = {
-      uIntensity: { value: 0.85 },
-      uTime: { value: 0 },
-    };
-    const coneMat = new THREE.ShaderMaterial({
-      vertexShader: VOLUMETRIC_CONE_VERT,
-      fragmentShader: VOLUMETRIC_CONE_FRAG,
-      uniforms: coneUniforms,
+    const glowingSeamMat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color('#38ffab'),
       transparent: true,
+      opacity: 0.88,
+    });
+
+    // --- TOP CAP ASSEMBLY (levitates open smoothly on hover/drag!) ---
+    topCapGroup = new THREE.Group();
+    topCapGroup.position.y = 1.98;
+
+    const topCap = new THREE.Mesh(createPrecisionTitaniumCap(true), titaniumMat);
+    topCapGroup.add(topCap);
+
+    // Recessed dark-chrome accent crown band
+    const topDarkBand = new THREE.Mesh(new THREE.CylinderGeometry(1.09, 1.12, 0.08, 64), darkChromeMat);
+    topDarkBand.position.y = 0.21;
+    topCapGroup.add(topDarkBand);
+
+    // Optical-fiber glowing emerald seam milled into top collar
+    const topSeam = new THREE.Mesh(new THREE.TorusGeometry(1.425, 0.022, 14, 72), glowingSeamMat);
+    topSeam.rotation.x = Math.PI / 2;
+    topSeam.position.y = -0.08;
+    topCapGroup.add(topSeam);
+
+    topHaloGroup = createPlasmaAperture();
+    topHaloGroup.position.y = -0.20;
+    topHaloGroup.rotation.x = Math.PI;
+    topCapGroup.add(topHaloGroup);
+
+    chamberRoot.add(topCapGroup);
+
+    // --- BOTTOM PEDESTAL ASSEMBLY ---
+    const bottomCapGroup = new THREE.Group();
+    bottomCapGroup.position.y = -1.96;
+
+    const bottomCap = new THREE.Mesh(createPrecisionTitaniumCap(false), titaniumMat);
+    bottomCapGroup.add(bottomCap);
+
+    const bottomDarkCollar = new THREE.Mesh(new THREE.CylinderGeometry(1.48, 1.54, 0.06, 64), darkChromeMat);
+    bottomDarkCollar.position.y = -0.12;
+    bottomCapGroup.add(bottomDarkCollar);
+
+    const bottomSeam = new THREE.Mesh(new THREE.TorusGeometry(1.44, 0.022, 14, 72), glowingSeamMat);
+    bottomSeam.rotation.x = Math.PI / 2;
+    bottomSeam.position.y = 0.05;
+    bottomCapGroup.add(bottomSeam);
+
+    bottomHaloGroup = createPlasmaAperture();
+    bottomHaloGroup.position.y = 0.18;
+    bottomCapGroup.add(bottomHaloGroup);
+
+    chamberRoot.add(bottomCapGroup);
+
+    // --- 3 ULTRA-SLENDER ARCHITECTURAL CHROME MICRO-PILLARS (rear azimuths for true industrial 3D depth) ---
+    const pillarGeo = new THREE.CylinderGeometry(0.036, 0.036, 3.68, 16);
+    const pillarAngles = [Math.PI * 0.82, Math.PI * 1.18, Math.PI * 1.5];
+    pillarAngles.forEach((ang) => {
+      const pillar = new THREE.Mesh(pillarGeo, titaniumMat);
+      pillar.position.set(Math.cos(ang) * 1.37, 0.0, Math.sin(ang) * 1.37);
+      chamberRoot!.add(pillar);
+    });
+
+    // --- PRECISION ROTATING HOLOGRAPHIC HUD CALIBRATION DIALS ---
+    hudRingTexture = createHudDialTexture();
+    const hudMat = new THREE.MeshBasicMaterial({
+      map: hudRingTexture,
+      transparent: true,
+      opacity: 0.65,
+      side: THREE.DoubleSide,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide,
     });
-    const lightShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.96, 1.06, 3.52, 48, 1, true), coneMat);
-    scene.add(lightShaft);
 
-    // True 3D Extruded Acrylic PDF Document Slab
+    hudDialTop = new THREE.Mesh(new THREE.PlaneGeometry(2.26, 2.26), hudMat);
+    hudDialTop.rotation.x = -Math.PI / 2;
+    hudDialTop.position.y = 1.48;
+    chamberRoot.add(hudDialTop);
+
+    hudDialBottom = new THREE.Mesh(new THREE.PlaneGeometry(2.26, 2.26), hudMat.clone());
+    hudDialBottom.rotation.x = -Math.PI / 2;
+    hudDialBottom.position.y = -1.48;
+    chamberRoot.add(hudDialBottom);
+
+    // --- VOLUMETRIC EMERALD PLASMA LIGHT SHAFT ---
+    coneUniforms = {
+      uIntensity: { value: 0.9 },
+      uTime: { value: 0 },
+    };
+    const lightShaft = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.94, 1.04, 3.54, 48, 1, true),
+      new THREE.ShaderMaterial({
+        vertexShader: VOLUMETRIC_CONE_VERT,
+        fragmentShader: VOLUMETRIC_CONE_FRAG,
+        uniforms: coneUniforms,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+      }),
+    );
+    chamberRoot.add(lightShaft);
+
+    // --- DOUBLE-HELIX EMERALD DATA VORTEX PARTICLES ---
+    const hCount = store.performanceTier === 'high' ? 180 : store.performanceTier === 'medium' ? 96 : 36;
+    const hGeo = new THREE.BufferGeometry();
+    const hPos = new Float32Array(hCount * 3);
+    const hPhase = new Float32Array(hCount);
+    const hStrand = new Float32Array(hCount);
+    const hRadius = new Float32Array(hCount);
+    const hSize = new Float32Array(hCount);
+    for (let i = 0; i < hCount; i++) {
+      hPhase[i] = Math.random();
+      hStrand[i] = i % 2;
+      hRadius[i] = 0.88 + (Math.random() - 0.5) * 0.24;
+      hSize[i] = 2.6 + Math.random() * 4.4;
+    }
+    hGeo.setAttribute('position', new THREE.BufferAttribute(hPos, 3));
+    hGeo.setAttribute('aPhase', new THREE.BufferAttribute(hPhase, 1));
+    hGeo.setAttribute('aStrand', new THREE.BufferAttribute(hStrand, 1));
+    hGeo.setAttribute('aRadius', new THREE.BufferAttribute(hRadius, 1));
+    hGeo.setAttribute('aSize', new THREE.BufferAttribute(hSize, 1));
+
+    helixUniforms = {
+      uTime: { value: 0 },
+      uSpeed: { value: 0.14 },
+      uIntensity: { value: 0.72 },
+      uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
+    };
+    const helixPoints = new THREE.Points(
+      hGeo,
+      new THREE.ShaderMaterial({
+        vertexShader: HELIX_VERT,
+        fragmentShader: HELIX_FRAG,
+        uniforms: helixUniforms,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }),
+    );
+    chamberRoot.add(helixPoints);
+
+    // --- SCULPTED 3D BEVELED HOLOGRAPHIC RESUME TABLET ---
     docGroup = new THREE.Group();
     docGroup.position.set(0, 0.18, 0.08);
-    docGroup.rotation.set(0.06, 0.34, -0.05);
+    docGroup.rotation.set(0.06, 0.34, -0.04);
 
-    const slabGeo = new RoundedBoxGeometry(1.52, 1.92, 0.12, 5, 0.09);
+    const slabGeo = new RoundedBoxGeometry(1.56, 1.96, 0.13, 6, 0.11);
     const slabMat = new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color('#ffffff'),
-      roughness: 0.14,
-      metalness: 0.05,
+      color: new THREE.Color('#eefaf5'),
+      emissive: new THREE.Color('#00c875'),
+      emissiveIntensity: 0.08,
+      roughness: 0.10,
+      metalness: 0.08,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.08,
-      envMapIntensity: 1.2,
+      clearcoatRoughness: 0.06,
+      envMapIntensity: 1.35,
     });
     const slab = new THREE.Mesh(slabGeo, slabMat);
     docGroup.add(slab);
@@ -579,84 +868,88 @@ function initChamber3D() {
       transparent: true,
       toneMapped: false,
     });
-    const facePlane = new THREE.Mesh(new THREE.PlaneGeometry(1.40, 1.80), docFrontMat);
-    facePlane.position.z = 0.064;
+    const facePlane = new THREE.Mesh(new THREE.PlaneGeometry(1.48, 1.88), docFrontMat);
+    facePlane.position.z = 0.068;
     docGroup.add(facePlane);
 
-    const backPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.40, 1.80), docFrontMat);
-    backPlane.position.z = -0.064;
+    const backPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.48, 1.88), docFrontMat);
+    backPlane.position.z = -0.068;
     backPlane.rotation.y = Math.PI;
     docGroup.add(backPlane);
 
-    scene.add(docGroup);
+    chamberRoot.add(docGroup);
 
-    // Animated Emerald Laser Scan Ring + Dual Holographic Data Gyro Rings
-    scanRing = new THREE.Mesh(
-      new THREE.TorusGeometry(1.18, 0.032, 14, 64),
+    // --- DUAL COUNTER-ROTATING PRECISION GYRO RINGS ---
+    gyroRingA = new THREE.Mesh(
+      new THREE.TorusGeometry(1.08, 0.013, 12, 72),
       new THREE.MeshBasicMaterial({
-        color: new THREE.Color('#4EFFB2'),
+        color: new THREE.Color('#6effc6'),
+        transparent: true,
+        opacity: 0.52,
+      }),
+    );
+    gyroRingA.position.y = 0.18;
+    gyroRingA.rotation.set(1.16, 0.32, 0.18);
+    chamberRoot.add(gyroRingA);
+
+    gyroRingB = new THREE.Mesh(
+      new THREE.TorusGeometry(0.95, 0.010, 12, 72),
+      new THREE.MeshBasicMaterial({
+        color: new THREE.Color('#ffffff'),
+        transparent: true,
+        opacity: 0.42,
+      }),
+    );
+    gyroRingB.position.y = 0.18;
+    gyroRingB.rotation.set(-1.02, -0.44, 0.28);
+    chamberRoot.add(gyroRingB);
+
+    // --- VOLUMETRIC LASER SCAN CURTAIN & RING (lights up during parsing/optimizing) ---
+    scanBeamRing = new THREE.Mesh(
+      new THREE.TorusGeometry(1.22, 0.036, 16, 64),
+      new THREE.MeshBasicMaterial({
+        color: new THREE.Color('#66ffc1'),
         transparent: true,
         opacity: 0,
       }),
     );
-    scanRing.rotation.x = Math.PI / 2;
-    scene.add(scanRing);
+    scanBeamRing.rotation.x = Math.PI / 2;
+    chamberRoot.add(scanBeamRing);
 
-    gyroRingA = new THREE.Mesh(
-      new THREE.TorusGeometry(1.06, 0.012, 10, 72),
+    scanCurtain = new THREE.Mesh(
+      new THREE.CircleGeometry(1.20, 48),
       new THREE.MeshBasicMaterial({
-        color: new THREE.Color('#74ffca'),
+        color: new THREE.Color('#00eb89'),
         transparent: true,
-        opacity: 0.48,
-      }),
-    );
-    gyroRingA.position.y = 0.16;
-    gyroRingA.rotation.set(1.12, 0.35, 0.2);
-    scene.add(gyroRingA);
-
-    gyroRingB = new THREE.Mesh(
-      new THREE.TorusGeometry(0.92, 0.010, 10, 72),
-      new THREE.MeshBasicMaterial({
-        color: new THREE.Color('#ffffff'),
-        transparent: true,
-        opacity: 0.36,
-      }),
-    );
-    gyroRingB.position.y = 0.16;
-    gyroRingB.rotation.set(-0.98, -0.45, 0.3);
-    scene.add(gyroRingB);
-
-    // Rising Data Decomposition Particles inside Cylinder
-    const pCount = store.performanceTier === 'high' ? 120 : store.performanceTier === 'medium' ? 60 : 24;
-    const pGeo = new THREE.BufferGeometry();
-    const pPos = new Float32Array(pCount * 3);
-    for (let i = 0; i < pCount; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const r = 0.24 + Math.random() * 0.92;
-      pPos[i * 3] = Math.cos(a) * r;
-      pPos[i * 3 + 1] = (Math.random() - 0.5) * 3.2;
-      pPos[i * 3 + 2] = Math.sin(a) * r;
-    }
-    pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
-    innerParticles = new THREE.Points(
-      pGeo,
-      new THREE.PointsMaterial({
-        color: new THREE.Color('#3EFFAE'),
-        size: 0.065,
-        transparent: true,
-        opacity: 0.72,
+        opacity: 0,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
         depthWrite: false,
       }),
     );
-    scene.add(innerParticles);
+    scanCurtain.rotation.x = Math.PI / 2;
+    chamberRoot.add(scanCurtain);
 
-    // Outer Crystal Glass Cylinder Wall (Studio Fresnel Shader)
+    // --- DOUBLE-WALLED CRYSTAL QUARTZ GLASS CYLINDER ---
+    const innerGlass = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.27, 1.27, 3.64, 56, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: new THREE.Color('#9ff7d4'),
+        transparent: true,
+        opacity: 0.075,
+        side: THREE.BackSide,
+        depthWrite: false,
+      }),
+    );
+    chamberRoot.add(innerGlass);
+
     glassUniforms = {
-      uEnergy: { value: 0.52 },
+      uEnergy: { value: 0.56 },
       uHover: { value: 0 },
+      uTime: { value: 0 },
     };
-    const glassWall = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.33, 1.33, 3.66, 64, 1, true),
+    const outerGlass = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.34, 1.34, 3.68, 72, 1, true),
       new THREE.ShaderMaterial({
         vertexShader: GLASS_VERT,
         fragmentShader: GLASS_FRAG,
@@ -666,14 +959,14 @@ function initChamber3D() {
         side: THREE.FrontSide,
       }),
     );
-    scene.add(glassWall);
+    chamberRoot.add(outerGlass);
 
     webglReady.value = true;
 
     resizeObserver = new ResizeObserver(() => {
       if (!renderer || !camera || !chamberCanvasHost.value) return;
-      const w = Math.max(chamberCanvasHost.value.clientWidth, 200);
-      const h = Math.max(chamberCanvasHost.value.clientHeight, 260);
+      const w = Math.max(chamberCanvasHost.value.clientWidth, 220);
+      const h = Math.max(chamberCanvasHost.value.clientHeight, 300);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
@@ -696,72 +989,79 @@ function animateChamber() {
   const reduced = store.reducedMotion;
 
   if (glassUniforms) {
-    const targetEnergy = scanning ? 1.0 : store.hasResumeReady ? 0.78 : 0.48;
+    glassUniforms.uTime.value = t;
+    const targetEnergy = scanning ? 1.15 : store.hasResumeReady ? 0.82 : 0.55;
     glassUniforms.uEnergy.value += (targetEnergy - glassUniforms.uEnergy.value) * Math.min(1, delta * 4);
-    const targetHover = isDragging.value ? 1.0 : 0.0;
+    const targetHover = isDragging.value || isHovered.value ? 1.0 : 0.0;
     glassUniforms.uHover.value += (targetHover - glassUniforms.uHover.value) * Math.min(1, delta * 6);
   }
 
   if (coneUniforms) {
     coneUniforms.uTime.value = t;
-    const targetIntensity = scanning ? 1.25 : 0.85;
+    const targetIntensity = scanning ? 1.38 : isHovered.value ? 1.05 : 0.88;
     coneUniforms.uIntensity.value += (targetIntensity - coneUniforms.uIntensity.value) * Math.min(1, delta * 4);
+  }
+
+  if (helixUniforms) {
+    helixUniforms.uTime.value = t;
+    const targetSpd = reduced ? 0.02 : scanning ? 0.48 : isHovered.value ? 0.22 : 0.13;
+    helixUniforms.uSpeed.value += (targetSpd - helixUniforms.uSpeed.value) * Math.min(1, delta * 3.5);
+    const targetInt = scanning ? 1.0 : isHovered.value ? 0.85 : 0.65;
+    helixUniforms.uIntensity.value += (targetInt - helixUniforms.uIntensity.value) * Math.min(1, delta * 4);
   }
 
   if (docGroup) {
     docGroup.visible = store.inputMode !== 'quick' || store.phase !== 'idle';
     if (!reduced) {
-      docGroup.position.y = 0.2 + Math.sin(t * (scanning ? 3.2 : 1.55)) * (scanning ? 0.13 : 0.075);
-      docGroup.rotation.y = scanning ? 0.34 + t * 1.45 : 0.34 + Math.sin(t * 0.85) * 0.16 + pointerX * 0.14;
-      docGroup.rotation.x = 0.06 - pointerY * 0.08;
+      docGroup.position.y = 0.2 + Math.sin(t * (scanning ? 3.2 : 1.55)) * (scanning ? 0.14 : 0.08);
+      docGroup.rotation.y = scanning ? 0.34 + t * 1.6 : 0.34 + Math.sin(t * 0.85) * 0.16 + pointerX * 0.18;
+      docGroup.rotation.x = 0.06 - pointerY * 0.09;
     }
+  }
+
+  if (hudDialTop && hudDialBottom && !reduced) {
+    const hudSpin = scanning ? 1.25 : 0.24;
+    hudDialTop.rotation.z += delta * hudSpin;
+    hudDialBottom.rotation.z -= delta * (hudSpin * 0.85);
   }
 
   if (gyroRingA && gyroRingB && !reduced) {
-    const spin = scanning ? 2.2 : 0.45;
+    const spin = scanning ? 2.4 : isHovered.value ? 0.85 : 0.45;
     gyroRingA.rotation.z += delta * spin;
-    gyroRingA.rotation.x = 1.12 + Math.sin(t * 0.9) * 0.18;
+    gyroRingA.rotation.x = 1.16 + Math.sin(t * 0.9) * 0.18;
     gyroRingB.rotation.z -= delta * (spin * 1.25);
-    gyroRingB.rotation.y += delta * (spin * 0.6);
-    (gyroRingA.material as THREE.MeshBasicMaterial).opacity = scanning ? 0.82 : 0.42;
-    (gyroRingB.material as THREE.MeshBasicMaterial).opacity = scanning ? 0.68 : 0.32;
+    gyroRingB.rotation.y += delta * (spin * 0.62);
+    (gyroRingA.material as THREE.MeshBasicMaterial).opacity = scanning ? 0.88 : isHovered.value ? 0.68 : 0.46;
+    (gyroRingB.material as THREE.MeshBasicMaterial).opacity = scanning ? 0.72 : isHovered.value ? 0.56 : 0.36;
   }
 
-  if (!reduced && camera) {
-    const targetCamX = pointerX * 0.26;
-    const targetCamY = 0.62 - pointerY * 0.18;
-    camera.position.x += (targetCamX - camera.position.x) * Math.min(1, delta * 3.5);
-    camera.position.y += (targetCamY - camera.position.y) * Math.min(1, delta * 3.5);
-    camera.lookAt(0, -0.04, 0);
-  }
-
-  if (scanRing) {
-    const mat = scanRing.material as THREE.MeshBasicMaterial;
+  if (scanBeamRing && scanCurtain) {
+    const ringMat = scanBeamRing.material as THREE.MeshBasicMaterial;
+    const curtainMat = scanCurtain.material as THREE.MeshBasicMaterial;
     if (scanning && !reduced) {
-      scanRing.position.y = Math.sin(t * 3.0) * 1.38;
-      mat.opacity = 0.78 + Math.sin(t * 7.0) * 0.18;
+      const scanY = Math.sin(t * 3.1) * 1.38;
+      scanBeamRing.position.y = scanY;
+      scanCurtain.position.y = scanY;
+      ringMat.opacity = 0.88 + Math.sin(t * 7.5) * 0.12;
+      curtainMat.opacity = 0.22;
     } else {
-      mat.opacity += (0 - mat.opacity) * Math.min(1, delta * 6);
+      ringMat.opacity += (0 - ringMat.opacity) * Math.min(1, delta * 6);
+      curtainMat.opacity += (0 - curtainMat.opacity) * Math.min(1, delta * 6);
     }
-  }
-
-  if (innerParticles && !reduced) {
-    const positions = innerParticles.geometry.attributes.position as THREE.BufferAttribute;
-    const rise = scanning ? 1.75 : 0.38;
-    for (let i = 0; i < positions.count; i++) {
-      let y = positions.getY(i) + delta * rise;
-      if (y > 1.65) y = -1.65;
-      positions.setY(i, y);
-    }
-    positions.needsUpdate = true;
-    innerParticles.rotation.y += delta * (scanning ? 1.15 : 0.24);
-    (innerParticles.material as THREE.PointsMaterial).opacity = scanning ? 0.92 : 0.44;
   }
 
   if (topHaloGroup && bottomHaloGroup && !reduced) {
-    const pulse = 1 + Math.sin(t * (scanning ? 4.4 : 2.1)) * 0.045;
+    const pulse = 1 + Math.sin(t * (scanning ? 4.6 : 2.1)) * 0.045;
     topHaloGroup.scale.set(pulse, 1, pulse);
     bottomHaloGroup.scale.set(pulse, 1, pulse);
+  }
+
+  if (!reduced && camera) {
+    const targetCamX = pointerX * 0.32;
+    const targetCamY = 0.64 - pointerY * 0.2;
+    camera.position.x += (targetCamX - camera.position.x) * Math.min(1, delta * 3.5);
+    camera.position.y += (targetCamY - camera.position.y) * Math.min(1, delta * 3.5);
+    camera.lookAt(0, -0.02, 0);
   }
 
   renderer.render(scene, camera);
@@ -778,14 +1078,15 @@ watch(displayFileName, (nextName) => {
 watch(
   () => store.phase,
   (nextPhase) => {
+    animateCapAperture(['absorbing', 'parsing', 'optimizing'].includes(nextPhase) || isHovered.value);
     if (nextPhase === 'absorbing' && !store.reducedMotion && shellEl.value) {
       gsap.fromTo(
         shellEl.value,
-        { scale: 1.03 },
-        { scale: 1, duration: 0.6, ease: 'elastic.out(1, 0.55)' },
+        { scale: 1.035 },
+        { scale: 1, duration: 0.65, ease: 'elastic.out(1, 0.55)' },
       );
       if (docGroup) {
-        gsap.fromTo(docGroup.position, { y: 1.95 }, { y: 0.2, duration: 0.6, ease: 'power3.out' });
+        gsap.fromTo(docGroup.position, { y: 2.15 }, { y: 0.2, duration: 0.65, ease: 'power3.out' });
       }
     }
   },
@@ -801,6 +1102,7 @@ onBeforeUnmount(() => {
   if (rafId !== null) window.cancelAnimationFrame(rafId);
   resizeObserver?.disconnect();
   docTexture?.dispose();
+  hudRingTexture?.dispose();
   envRT?.dispose();
   if (renderer) {
     renderer.dispose();
@@ -823,8 +1125,8 @@ onBeforeUnmount(() => {
 
 .chamber-stage {
   position: relative;
-  width: min(100%, 350px);
-  height: clamp(420px, 52vh, 520px);
+  width: min(100%, 356px);
+  height: clamp(430px, 53vh, 526px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -833,12 +1135,12 @@ onBeforeUnmount(() => {
 
 .chamber-module.dragging .chamber-stage {
   transform: scale(1.03);
-  filter: drop-shadow(0 0 32px rgb(0 200 117 / 42%));
+  filter: drop-shadow(0 0 36px rgb(0 220 130 / 48%));
 }
 
 .chamber-canvas {
   position: absolute;
-  inset: -16px -22px -12px;
+  inset: -18px -26px -14px;
   z-index: 1;
   pointer-events: none;
 }
@@ -849,23 +1151,31 @@ onBeforeUnmount(() => {
   height: 100% !important;
 }
 
-.chamber-floor-reflection {
+.chamber-floor-caustic {
   position: absolute;
-  bottom: 10px;
+  bottom: 4px;
   left: 50%;
-  width: 78%;
-  height: 36px;
+  width: 84%;
+  height: 44px;
   transform: translateX(-50%);
   border-radius: 50%;
-  background: radial-gradient(ellipse at center, rgb(0 200 117 / 32%) 0%, rgb(16 42 48 / 12%) 46%, transparent 74%);
-  filter: blur(8px);
+  background:
+    radial-gradient(ellipse at center, rgb(0 232 135 / 44%) 0%, rgb(16 42 48 / 16%) 46%, transparent 74%);
+  filter: blur(10px);
   pointer-events: none;
   z-index: 0;
+  transition: opacity 320ms ease, transform 320ms ease;
+}
+
+.chamber-floor-caustic.intense {
+  transform: translateX(-50%) scale(1.14);
+  background:
+    radial-gradient(ellipse at center, rgb(0 240 142 / 64%) 0%, rgb(0 180 105 / 22%) 48%, transparent 76%);
 }
 
 .cylinder-hotspot {
   position: absolute;
-  inset: 28px 34px 74px;
+  inset: 26px 34px 72px;
   z-index: 2;
   border: 0;
   border-radius: 26px;
@@ -942,13 +1252,13 @@ onBeforeUnmount(() => {
   z-index: 4;
   width: calc(100% - 56px);
   max-width: 248px;
-  margin-bottom: 40px;
+  margin-bottom: 42px;
   padding: 14px;
   border-radius: 20px;
   border: 1.5px solid rgb(255 255 255 / 92%);
-  background: rgb(255 255 255 / 88%);
-  backdrop-filter: blur(20px);
-  box-shadow: 0 18px 36px rgb(16 42 48 / 14%), 0 0 24px rgb(0 200 117 / 16%);
+  background: rgb(255 255 255 / 90%);
+  backdrop-filter: blur(22px);
+  box-shadow: 0 20px 40px rgb(16 42 48 / 15%), 0 0 28px rgb(0 200 117 / 18%);
   display: grid;
   gap: 9px;
 }
@@ -1030,7 +1340,7 @@ onBeforeUnmount(() => {
 
 .chamber-status-pill {
   position: absolute;
-  bottom: 62px;
+  bottom: 58px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 3;
@@ -1038,28 +1348,29 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-width: 176px;
-  max-width: 78%;
+  min-width: 184px;
+  max-width: 80%;
   height: 40px;
   padding: 0 18px;
   border-radius: 999px;
-  border: 1px solid rgb(198 255 232 / 48%);
-  background: linear-gradient(180deg, rgb(28 62 56 / 68%) 0%, rgb(14 42 40 / 82%) 100%);
-  backdrop-filter: blur(16px);
+  border: 1px solid rgb(168 255 220 / 54%);
+  background: linear-gradient(180deg, rgb(18 52 46 / 74%) 0%, rgb(9 32 32 / 88%) 100%);
+  backdrop-filter: blur(18px);
   color: #f4fff9;
   font-size: 13px;
   font-weight: 650;
   cursor: pointer;
   box-shadow:
-    0 12px 26px rgb(0 45 32 / 24%),
-    0 0 22px rgb(0 200 117 / 24%),
-    inset 0 1px 0 rgb(255 255 255 / 32%);
-  transition: transform 180ms ease, box-shadow 180ms ease;
+    0 14px 28px rgb(0 45 32 / 28%),
+    0 0 26px rgb(0 220 130 / 28%),
+    inset 0 1px 0 rgb(255 255 255 / 34%);
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
 }
 
 .chamber-status-pill:hover:not(:disabled) {
-  transform: translateX(-50%) translateY(-1px);
-  box-shadow: 0 14px 30px rgb(0 140 80 / 34%), inset 0 1px 0 rgb(255 255 255 / 42%);
+  transform: translateX(-50%) translateY(-2px);
+  border-color: rgb(116 255 202 / 82%);
+  box-shadow: 0 16px 34px rgb(0 160 92 / 38%), inset 0 1px 0 rgb(255 255 255 / 44%);
 }
 
 .chamber-status-pill span {
@@ -1072,14 +1383,29 @@ onBeforeUnmount(() => {
   color: #4affb5;
 }
 
-.pill-spinner {
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  border: 2px solid rgb(255 255 255 / 26%);
-  border-top-color: #4affb5;
-  animation: spin 850ms linear infinite;
+/* Animated audio-like telemetry equalizer bars while AI parses */
+.eq-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2.5px;
+  height: 14px;
+}
+
+.eq-bars i {
+  display: block;
+  width: 2.8px;
+  height: 100%;
+  border-radius: 999px;
+  background: #4affb5;
+  animation: eq-bounce 780ms ease-in-out infinite;
+}
+
+.eq-bars i:nth-child(2) {
+  animation-delay: 160ms;
+}
+
+.eq-bars i:nth-child(3) {
+  animation-delay: 320ms;
 }
 
 .chamber-dock {
@@ -1099,10 +1425,10 @@ onBeforeUnmount(() => {
   height: 30px;
   padding: 0 11px;
   border-radius: 999px;
-  border: 1px solid rgb(255 255 255 / 88%);
-  background: rgb(255 255 255 / 72%);
+  border: 1px solid rgb(255 255 255 / 92%);
+  background: rgb(255 255 255 / 78%);
   backdrop-filter: blur(14px);
-  color: #365258;
+  color: #325056;
   font-size: 11.5px;
   font-weight: 650;
   cursor: pointer;
@@ -1110,8 +1436,8 @@ onBeforeUnmount(() => {
 }
 
 .dock-btn:hover:not(:disabled) {
-  background: rgb(255 255 255 / 95%);
-  border-color: rgb(0 200 117 / 48%);
+  background: rgb(255 255 255 / 98%);
+  border-color: rgb(0 200 117 / 52%);
   color: #007d48;
   transform: translateY(-1px);
 }
@@ -1124,9 +1450,9 @@ onBeforeUnmount(() => {
 
 .dock-btn.accent {
   border: 0;
-  background: linear-gradient(135deg, #00cf79, #008c50);
+  background: linear-gradient(135deg, #00d47d, #008c50);
   color: #ffffff;
-  box-shadow: 0 6px 16px rgb(0 140 80 / 26%);
+  box-shadow: 0 6px 16px rgb(0 140 80 / 28%);
 }
 
 .dock-btn:disabled {
@@ -1145,9 +1471,12 @@ onBeforeUnmount(() => {
   transform: scale(0.94) translateY(8px);
 }
 
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
+@keyframes eq-bounce {
+  0%, 100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
   }
 }
 

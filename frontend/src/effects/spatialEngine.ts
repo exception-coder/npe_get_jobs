@@ -323,43 +323,38 @@ export class SpatialVisualEngine {
   private buildSculpturalGlassOrbs() {
     if (!this.scene || this.state.tier === 'low') return;
 
-    const glassPearlMat = new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color('#eef9f5'),
+    const glassCrystalMat = new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color('#c8fae4'),
+      emissive: new THREE.Color('#00c875'),
+      emissiveIntensity: 0.16,
       roughness: 0.08,
-      metalness: 0.08,
+      metalness: 0.15,
       clearcoat: 1.0,
       clearcoatRoughness: 0.04,
       transparent: true,
-      opacity: 0.56,
+      opacity: 0.34,
       envMapIntensity: 1.4,
     });
 
-    const emeraldCrystalMat = new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color('#aef8d8'),
-      emissive: new THREE.Color('#00c875'),
-      emissiveIntensity: 0.26,
-      roughness: 0.12,
-      metalness: 0.12,
-      clearcoat: 1.0,
+    const prismWireMat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color('#42f5a8'),
       transparent: true,
-      opacity: 0.48,
+      opacity: 0.24,
     });
 
     const configs = [
-      { type: 'torus', pos: new THREE.Vector3(-4.8, 2.35, -3.6), scale: 0.72, speed: 0.55, amp: 0.22, rot: 0.28, mat: glassPearlMat },
-      { type: 'sphere', pos: new THREE.Vector3(4.95, 2.15, -3.4), scale: 0.56, speed: 0.68, amp: 0.18, rot: 0.18, mat: glassPearlMat },
-      { type: 'torus', pos: new THREE.Vector3(3.8, -1.75, -4.1), scale: 0.62, speed: 0.48, amp: 0.16, rot: -0.24, mat: emeraldCrystalMat },
-      { type: 'sphere', pos: new THREE.Vector3(-3.3, -1.85, -3.8), scale: 0.34, speed: 0.82, amp: 0.2, rot: 0.22, mat: emeraldCrystalMat },
-      { type: 'octa', pos: new THREE.Vector3(0.45, 2.55, -4.5), scale: 0.36, speed: 0.62, amp: 0.24, rot: 0.35, mat: emeraldCrystalMat },
+      { type: 'ring', pos: new THREE.Vector3(-4.9, 2.35, -4.4), scale: 0.68, speed: 0.52, amp: 0.18, rot: 0.24, mat: glassCrystalMat },
+      { type: 'octa', pos: new THREE.Vector3(5.05, 2.25, -4.2), scale: 0.34, speed: 0.68, amp: 0.16, rot: 0.28, mat: glassCrystalMat },
+      { type: 'ring', pos: new THREE.Vector3(4.1, -1.85, -4.5), scale: 0.56, speed: 0.46, amp: 0.15, rot: -0.22, mat: prismWireMat },
+      { type: 'octa', pos: new THREE.Vector3(-3.4, -1.9, -4.3), scale: 0.22, speed: 0.78, amp: 0.18, rot: 0.32, mat: glassCrystalMat },
+      { type: 'ring', pos: new THREE.Vector3(0.45, 2.65, -5.0), scale: 0.42, speed: 0.58, amp: 0.20, rot: 0.3, mat: prismWireMat },
     ];
 
     configs.forEach((cfg, idx) => {
       const geo =
-        cfg.type === 'torus'
-          ? new THREE.TorusGeometry(cfg.scale, cfg.scale * 0.24, 24, 64)
-          : cfg.type === 'octa'
-            ? new THREE.OctahedronGeometry(cfg.scale, 1)
-            : new THREE.SphereGeometry(cfg.scale, 32, 32);
+        cfg.type === 'ring'
+          ? new THREE.TorusGeometry(cfg.scale, 0.032, 16, 72)
+          : new THREE.OctahedronGeometry(cfg.scale, 0);
       const mesh = new THREE.Mesh(geo, cfg.mat);
       mesh.position.copy(cfg.pos);
       mesh.rotation.set(idx * 0.7, idx * 1.1, idx * 0.4);
