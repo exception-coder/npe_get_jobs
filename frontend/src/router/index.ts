@@ -4,7 +4,13 @@ import { featureRoutes } from '@/app/featureRegistry';
 const routes: RouteRecordRaw[] = [
   {
     path: '/',
-    redirect: '/workspace',
+    name: 'nextme-home',
+    component: () => import('@/views/CareerWorkspace.vue'),
+    meta: {
+      immersive: true,
+      public: true,
+      title: 'NextMe AI · 智能求职空间',
+    },
   },
   ...featureRoutes,
   {

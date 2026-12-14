@@ -3,7 +3,7 @@
     <button v-if="mobileNavOpen" class="nav-scrim" aria-label="关闭导航" @click="mobileNavOpen = false" />
     <aside class="app-nav" :class="{ open: mobileNavOpen, collapsed }">
       <div class="brand-row">
-        <router-link to="/workspace" class="brand-link" aria-label="Career Flow 首页"><span>CF</span><div v-if="!collapsed"><strong>Career Flow</strong><small>求职伙伴</small></div></router-link>
+        <router-link to="/" class="brand-link" aria-label="返回 NextMe AI 沉浸首页"><span>NM</span><div v-if="!collapsed"><strong>NextMe AI</strong><small>返回沉浸首页</small></div></router-link>
         <button ref="navCloseButton" class="nav-close" type="button" aria-label="关闭导航" @click="mobileNavOpen = false"><i class="mdi mdi-close" /></button>
       </div>
 
