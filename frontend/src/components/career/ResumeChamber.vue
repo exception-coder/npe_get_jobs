@@ -28,7 +28,7 @@
         <div class="cap-bottom"><span class="plasma-ring" /></div>
       </div>
 
-      <!-- Full-cylinder drag & click hotspot -->
+      <!-- Full-cylinder drag & click hotspot (Single clear entry for uploading resume) -->
       <input
         ref="fileInput"
         type="file"
@@ -38,7 +38,6 @@
         @change="onFileSelect"
       />
       <button
-        v-if="store.inputMode === 'upload'"
         type="button"
         class="cylinder-hotspot"
         :disabled="isBusy"
@@ -46,62 +45,13 @@
         @click="openFilePicker"
       />
 
-      <!-- Zero-Resume Quick Start Popover -->
-      <Transition name="quick-pop">
-        <form v-if="store.inputMode === 'quick'" class="quick-form" @submit.prevent="store.submitQuickStart()">
-          <div class="quick-head">
-            <span>无简历极速启动</span>
-            <button type="button" class="quick-close" aria-label="返回上传简历" @click="store.inputMode = 'upload'">
-              <i class="mdi mdi-close" />
-            </button>
-          </div>
-          <label class="quick-field">
-            <span>目标岗位</span>
-            <input
-              v-model.trim="store.quickForm.targetRole"
-              type="text"
-              maxlength="40"
-              placeholder="如：FDE 工程师 / Java 开发"
-              required
-              :disabled="isBusy"
-            />
-          </label>
-          <div class="quick-row">
-            <label class="quick-field">
-              <span>工作年限</span>
-              <select v-model="store.quickForm.yearsExperience" :disabled="isBusy">
-                <option value="应届/1年以内">应届/1年以内</option>
-                <option value="1–3年">1–3年</option>
-                <option value="3–8年">3–8年</option>
-                <option value="5年以上">5年以上</option>
-                <option value="10年以上">10年以上</option>
-              </select>
-            </label>
-            <label class="quick-field">
-              <span>城市</span>
-              <input
-                v-model.trim="store.quickForm.city"
-                type="text"
-                maxlength="16"
-                placeholder="广州"
-                :disabled="isBusy"
-              />
-            </label>
-          </div>
-          <button type="submit" class="quick-submit" :disabled="isBusy">
-            <i :class="isBusy ? 'mdi mdi-loading mdi-spin' : 'mdi mdi-auto-fix'" aria-hidden="true" />
-            {{ isBusy ? 'AI 正在解析…' : 'AI 生成并匹配岗位' }}
-          </button>
-        </form>
-      </Transition>
-
-      <!-- Sculpted Obsidian-Emerald Telemetry Status Pill seated cleanly above lower pedestal -->
+      <!-- Single Iconic Status & Upload Trigger Pill inside lower cylinder -->
       <button
         type="button"
         class="chamber-status-pill"
         :class="{ scanning: isParsingOrOptimizing, done: hasAbsorbed }"
         :disabled="isBusy"
-        @click="store.inputMode === 'upload' ? openFilePicker() : undefined"
+        @click="openFilePicker"
       >
         <span v-if="isParsingOrOptimizing" class="eq-bars" aria-hidden="true">
           <i /><i /><i />
@@ -112,39 +62,16 @@
       </button>
     </div>
 
-    <!-- Clean Floating Action Dock beneath the metallic pedestal -->
-    <div class="chamber-dock" role="group" aria-label="快捷入口">
-      <button
-        type="button"
-        class="dock-btn"
-        :class="{ active: store.inputMode === 'upload' }"
-        :disabled="isBusy"
-        @click="store.inputMode = 'upload'; openFilePicker()"
-      >
-        <i class="mdi mdi-file-upload-outline" aria-hidden="true" />
-        上传简历
-      </button>
-      <button
-        type="button"
-        class="dock-btn"
-        :class="{ active: store.inputMode === 'quick' }"
-        :disabled="isBusy"
-        @click="store.inputMode = store.inputMode === 'quick' ? 'upload' : 'quick'"
-      >
-        <i class="mdi mdi-lightning-bolt-outline" aria-hidden="true" />
-        无简历速投
-      </button>
-      <button
-        v-if="store.phase === 'idle' || store.phase === 'failed'"
-        type="button"
-        class="dock-btn accent"
-        :disabled="isBusy"
-        @click="store.submitSampleResume()"
-      >
-        <i class="mdi mdi-sparkles" aria-hidden="true" />
-        试用示例.pdf
-      </button>
-    </div>
+    <!-- Single quiet sample link ONLY before any resume is loaded -->
+    <button
+      v-if="store.phase === 'idle' || store.phase === 'failed'"
+      type="button"
+      class="sample-link"
+      :disabled="isBusy"
+      @click="store.submitSampleResume()"
+    >
+      或试试示例简历.pdf
+    </button>
   </section>
 </template>
 
@@ -173,10 +100,9 @@ const statusLabel = computed(() => {
   if (store.phase === 'absorbing') return '舱门已开启 · 吸入中';
   if (store.phase === 'parsing') return 'AI 量子解析中 ...';
   if (store.phase === 'optimizing') return `数据重塑 ${store.optimizationProgress}%`;
-  if (store.hasResumeReady) return `已解析 · ${displayFileName.value}`;
+  if (store.hasResumeReady) return `已放入 · ${displayFileName.value}`;
   if (isDragging.value) return '松开即可吸入解析舱';
-  if (isHovered.value) return '点击或拖入 PDF 简历';
-  return '拖入简历.pdf';
+  return '点击或拖入简历';
 });
 
 function openFilePicker() {
@@ -1408,67 +1334,29 @@ onBeforeUnmount(() => {
   animation-delay: 320ms;
 }
 
-.chamber-dock {
+.sample-link {
   position: relative;
   z-index: 4;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
-  margin-top: -10px;
-}
-
-.dock-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 30px;
-  padding: 0 11px;
-  border-radius: 999px;
-  border: 1px solid rgb(255 255 255 / 92%);
-  background: rgb(255 255 255 / 78%);
-  backdrop-filter: blur(14px);
-  color: #325056;
-  font-size: 11.5px;
-  font-weight: 650;
-  cursor: pointer;
-  transition: background 160ms ease, border-color 160ms ease, color 160ms ease, transform 160ms ease;
-}
-
-.dock-btn:hover:not(:disabled) {
-  background: rgb(255 255 255 / 98%);
-  border-color: rgb(0 200 117 / 52%);
-  color: #007d48;
-  transform: translateY(-1px);
-}
-
-.dock-btn.active {
-  border-color: #00c875;
-  background: #e1faee;
-  color: #007a46;
-}
-
-.dock-btn.accent {
+  margin-top: -12px;
   border: 0;
-  background: linear-gradient(135deg, #00d47d, #008c50);
-  color: #ffffff;
-  box-shadow: 0 6px 16px rgb(0 140 80 / 28%);
+  background: transparent;
+  padding: 4px 10px;
+  color: #4f6f75;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 160ms ease;
 }
 
-.dock-btn:disabled {
-  opacity: 0.5;
+.sample-link:hover:not(:disabled) {
+  color: #008c50;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.sample-link:disabled {
+  opacity: 0.45;
   cursor: not-allowed;
-}
-
-.quick-pop-enter-active,
-.quick-pop-leave-active {
-  transition: opacity 200ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.quick-pop-enter-from,
-.quick-pop-leave-to {
-  opacity: 0;
-  transform: scale(0.94) translateY(8px);
 }
 
 @keyframes eq-bounce {

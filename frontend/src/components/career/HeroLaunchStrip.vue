@@ -55,35 +55,16 @@
       </div>
 
       <div class="capsule-actions">
-        <button
-          type="button"
-          class="capsule-upload-btn"
-          :disabled="isBusy"
-          title="上传本地 PDF / Word / TXT 简历"
-          @click="triggerUpload"
-        >
-          <i class="mdi mdi-paperclip" aria-hidden="true" />
-          <span>传简历</span>
-        </button>
-
         <button type="submit" class="capsule-go-btn" :disabled="isBusy">
           <i :class="isBusy ? 'mdi mdi-loading mdi-spin' : 'mdi mdi-sparkles'" aria-hidden="true" />
-          <span>{{ isBusy ? 'AI 解析中…' : 'AI 立即匹配' }}</span>
+          <span>{{ isBusy ? 'AI 解析中…' : '无简历直接匹配' }}</span>
         </button>
       </div>
-
-      <input
-        ref="hiddenFileInput"
-        type="file"
-        class="sr-only"
-        accept=".pdf,.doc,.docx,.txt,.md"
-        @change="onFilePicked"
-      />
     </form>
 
-    <!-- Instant Preset Role Pills -->
-    <div class="quick-presets" aria-label="热门求职方向快速体验">
-      <span class="preset-label">快速体验：</span>
+    <!-- Minimal Preset Role Pills (no duplicate resume upload button) -->
+    <div class="quick-presets" aria-label="热门求职方向">
+      <span class="preset-label">热门方向：</span>
       <button
         v-for="preset in presets"
         :key="preset.role"
@@ -94,25 +75,15 @@
       >
         {{ preset.label }}
       </button>
-      <button
-        type="button"
-        class="preset-chip sample"
-        :disabled="isBusy"
-        @click="store.submitSampleResume()"
-      >
-        <i class="mdi mdi-file-pdf-box" aria-hidden="true" />
-        拖入示例 简历.pdf
-      </button>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import { useCareerWorkspaceStore } from '@/stores/careerWorkspace';
 
 const store = useCareerWorkspaceStore();
-const hiddenFileInput = ref<HTMLInputElement | null>(null);
 
 const isBusy = computed(() => ['absorbing', 'parsing', 'optimizing', 'launching'].includes(store.phase));
 
@@ -120,22 +91,7 @@ const presets = [
   { label: 'FDE 工程师 · 3–8年', role: 'FDE 工程师', years: '3–8年', city: '广州' },
   { label: 'AI 应用工程师 · 3–8年', role: 'AI 应用工程师', years: '3–8年', city: '上海' },
   { label: '高级 Java 开发 · 5年以上', role: '高级 Java 开发', years: '5年以上', city: '深圳' },
-  { label: 'AI 交互前端 · 3–8年', role: 'AI 交互前端工程师', years: '3–8年', city: '杭州' },
 ];
-
-function triggerUpload() {
-  hiddenFileInput.value?.click();
-}
-
-function onFilePicked(event: Event) {
-  const input = event.target as HTMLInputElement;
-  const file = input.files?.[0];
-  if (file) {
-    store.inputMode = 'upload';
-    void store.submitResumeFile(file);
-  }
-  input.value = '';
-}
 
 function onQuickLaunch() {
   if (!store.quickForm.targetRole.trim()) {
