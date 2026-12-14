@@ -591,9 +591,9 @@ function initChamber3D() {
     scene.environment = envRT.texture;
     pmrem.dispose();
 
-    camera = new THREE.PerspectiveCamera(31, width / height, 0.1, 50);
-    camera.position.set(0, 0.64, 8.85);
-    camera.lookAt(0, -0.02, 0);
+    camera = new THREE.PerspectiveCamera(32, width / height, 0.1, 50);
+    camera.position.set(0, 0.72, 10.65);
+    camera.lookAt(0, 0.02, 0);
 
     // Sculpted 3-point + emerald core studio lighting
     const keyLight = new THREE.DirectionalLight(0xffffff, 2.5);
@@ -989,11 +989,11 @@ function animateChamber() {
   }
 
   if (!reduced && camera) {
-    const targetCamX = pointerX * 0.32;
-    const targetCamY = 0.64 - pointerY * 0.2;
+    const targetCamX = pointerX * 0.34;
+    const targetCamY = 0.72 - pointerY * 0.18;
     camera.position.x += (targetCamX - camera.position.x) * Math.min(1, delta * 3.5);
     camera.position.y += (targetCamY - camera.position.y) * Math.min(1, delta * 3.5);
-    camera.lookAt(0, -0.02, 0);
+    camera.lookAt(0, 0.02, 0);
   }
 
   renderer.render(scene, camera);
@@ -1057,11 +1057,12 @@ onBeforeUnmount(() => {
 
 .chamber-stage {
   position: relative;
-  width: min(100%, 356px);
-  height: clamp(430px, 53vh, 526px);
+  width: min(100%, 364px);
+  height: clamp(440px, 54vh, 536px);
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: visible;
   transition: transform 280ms ease, filter 280ms ease;
 }
 
@@ -1072,7 +1073,7 @@ onBeforeUnmount(() => {
 
 .chamber-canvas {
   position: absolute;
-  inset: -18px -26px -14px;
+  inset: -28px -32px -22px;
   z-index: 1;
   pointer-events: none;
   opacity: 0;
