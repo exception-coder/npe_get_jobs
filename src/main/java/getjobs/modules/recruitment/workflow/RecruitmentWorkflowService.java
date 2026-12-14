@@ -80,7 +80,13 @@ public class RecruitmentWorkflowService {
         run.sessionId(session.sessionId());
         tasks.put(taskId, run);
         run.update(snapshot(run, WorkflowStatus.QUEUED, WorkflowStage.DISCOVER, null, null, false));
-        taskExecutor.execute(() -> executePreview(run, plugin));
+        try {
+            taskExecutor.execute(() -> executePreview(run, plugin));
+        } catch (RuntimeException exception) {
+            activePlatforms.remove(run.platform(), taskId);
+            tasks.remove(taskId, run);
+            throw exception;
+        }
         return run.snapshot();
     }
 
@@ -152,23 +158,56 @@ public class RecruitmentWorkflowService {
         return requireRun(taskId).snapshot();
     }
 
+    public RecruitmentWorkflowSnapshot activeSearch(String platform) {
+        var id = activePlatforms.get(platformRegistry.require(platform).descriptor().id().value());
+        var run = id == null ? null : tasks.get(id);
+        var current = run == null ? null : run.snapshot();
+        return current != null && isActiveSearch(current) ? current : null;
+    }
+
+    public RecruitmentWorkflowSnapshot stopSearch(UUID taskId) {
+        WorkflowRun run = requireRun(taskId);
+        synchronized (run) {
+            var current = run.snapshot();
+            if (isActiveSearch(current) && !run.stopRequested()) {
+                run.stopRequested = true;
+                run.update(snapshot(run, WorkflowStatus.STOPPING, current.stage(), null, null, false));
+            }
+            return run.snapshot();
+        }
+    }
+
+    private boolean isActiveSearch(RecruitmentWorkflowSnapshot current) {
+        return current.stage() != WorkflowStage.CONTACT && (current.status() == WorkflowStatus.QUEUED
+                || current.status() == WorkflowStatus.RUNNING || current.status() == WorkflowStatus.STOPPING);
+    }
+
     private void executePreview(WorkflowRun run, RecruitmentPlatformPlugin plugin) {
         try {
+            if (!beginSearchStep(run, WorkflowStage.DISCOVER)) {
+                return;
+            }
             requireAuthenticatedSession(plugin, run.sessionId());
             RecruitmentDiscoveryCapability discoveryCapability = requireCapability(
                     plugin, RecruitmentDiscoveryCapability.class);
 
-            run.update(snapshot(run, WorkflowStatus.RUNNING, WorkflowStage.DISCOVER, null, null, false));
             RecruitmentSearchPlan plan = searchPlanService.resolve(plugin.descriptor().id(), run.goalId());
             run.searchPlan(plan);
-            BrowserJobDiscoveryResult discovery = discoveryCapability.discover(run.sessionId(), plan);
+            if (run.stopRequested()) {
+                return;
+            }
+            BrowserJobDiscoveryResult discovery = discoveryCapability.discover(run.sessionId(), plan, run::stopRequested);
             run.discovered(discovery.jobs());
 
             Map<String, RecruitmentJob> selectedById = new LinkedHashMap<>();
             for (List<RecruitmentJob> batch : discovery.batches()) {
-                run.update(snapshot(run, WorkflowStatus.RUNNING, WorkflowStage.REGISTER, null, null, false));
+                if (!beginSearchStep(run, WorkflowStage.REGISTER)) {
+                    return;
+                }
                 jobRegistryService.register(run.platform(), batch);
-                run.update(snapshot(run, WorkflowStatus.RUNNING, WorkflowStage.FILTER, null, null, false));
+                if (!beginSearchStep(run, WorkflowStage.FILTER)) {
+                    return;
+                }
                 var contactedIds = contactHistory.contactedIds(run.platform(), batch);
                 List<RecruitmentJob> uncontacted = batch.stream()
                         .filter(job -> !contactedIds.contains(job.platformJobId())).toList();
@@ -180,21 +219,42 @@ public class RecruitmentWorkflowService {
                         .distinct().toList());
                 List<RecruitmentJob> unmatched = uncontacted.stream()
                         .filter(job -> !selectedById.containsKey(job.platformJobId())).toList();
-                selectionService.select(unmatched, plan.goal()).forEach(job ->
+                selectionService.select(unmatched, plan.goal(), run::stopRequested).forEach(job ->
                         selectedById.put(job.platformJobId(), job));
+                run.selected(List.copyOf(selectedById.values()));
             }
-            List<RecruitmentJob> selected = List.copyOf(selectedById.values());
-            run.selected(selected);
-            run.update(snapshot(run, WorkflowStatus.RUNNING, WorkflowStage.MATCH, null, null, false));
-
-            WorkflowStatus finalStatus = selected.isEmpty()
+            WorkflowStatus finalStatus = selectedById.isEmpty()
                     ? WorkflowStatus.COMPLETED : WorkflowStatus.AWAITING_CONFIRMATION;
-            run.update(snapshot(run, finalStatus, WorkflowStage.MATCH, null, null, !selected.isEmpty()));
+            finishSearch(run, finalStatus, WorkflowStage.MATCH, null);
         } catch (Exception exception) {
-            run.update(snapshot(run, WorkflowStatus.FAILED, run.snapshot().stage(),
-                    exception.getMessage(), "RETRY", false));
+            finishSearch(run, WorkflowStatus.FAILED, run.snapshot().stage(), exception.getMessage());
         } finally {
+            if (run.snapshot().status() == WorkflowStatus.STOPPING) {
+                finishSearch(run, WorkflowStatus.CANCELLED, run.snapshot().stage(), null);
+            }
             activePlatforms.remove(run.platform(), run.taskId());
+        }
+    }
+
+    private boolean beginSearchStep(WorkflowRun run, WorkflowStage stage) {
+        synchronized (run) {
+            if (run.stopRequested()) {
+                return false;
+            }
+            run.update(snapshot(run, WorkflowStatus.RUNNING, stage, null, null, false));
+            return true;
+        }
+    }
+
+    private void finishSearch(WorkflowRun run, WorkflowStatus status, WorkflowStage stage, String error) {
+        synchronized (run) {
+            activePlatforms.remove(run.platform(), run.taskId());
+            if (run.stopRequested()) {
+                run.update(snapshot(run, WorkflowStatus.CANCELLED, run.snapshot().stage(), null, null, false));
+                return;
+            }
+            run.update(snapshot(run, status, stage, error, status == WorkflowStatus.FAILED ? "RETRY" : null,
+                    status == WorkflowStatus.AWAITING_CONFIRMATION));
         }
     }
 
@@ -294,6 +354,7 @@ public class RecruitmentWorkflowService {
         private final Long goalId;
         private volatile RecruitmentWorkflowSnapshot snapshot;
         private volatile String sessionId;
+        private volatile boolean stopRequested;
         private volatile RecruitmentSearchPlan searchPlan;
         private volatile List<RecruitmentJob> discovered = List.of();
         private volatile List<RecruitmentJob> selected = List.of();
@@ -312,6 +373,7 @@ public class RecruitmentWorkflowService {
         void update(RecruitmentWorkflowSnapshot value) { snapshot = value; }
         String sessionId() { return sessionId; }
         void sessionId(String value) { sessionId = value; }
+        boolean stopRequested() { return stopRequested; }
         RecruitmentSearchPlan searchPlan() { return searchPlan; }
         void searchPlan(RecruitmentSearchPlan value) { searchPlan = value; }
         List<RecruitmentJob> discovered() { return discovered; }

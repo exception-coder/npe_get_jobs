@@ -182,6 +182,40 @@ test('shared recruitment actions reject unauthenticated direct calls', async () 
   assert.equal(invoked, false);
 });
 
+test('stopping a discovery waits for its browser action and skips later searches', async () => {
+  let finishSearch;
+  let signalStarted;
+  const started = new Promise(resolve => { signalStarted = resolve; });
+  let searches = 0;
+  let collections = 0;
+  const actions = createRecruitmentActions({
+    authenticated: async () => true,
+    searchJobs: async () => {
+      searches += 1;
+      await new Promise(resolve => {
+        finishSearch = resolve;
+        signalStarted();
+      });
+      return { sideEffect: false };
+    },
+    collectVisibleJobs: async () => {
+      collections += 1;
+      return { jobs: [], sideEffect: false };
+    },
+  });
+  const context = { page: { url: () => 'https://example.com/jobs' }, state: {} };
+  const stop = { operationId: 'operation-1' };
+  const discovery = actions.discover(context, { ...stop, searches: [{ keyword: 'Java' }, { keyword: 'Go' }] });
+  await started;
+  assert.deepEqual(actions.stopDiscovery({ state: {} }, stop), { accepted: false });
+  assert.deepEqual(actions.stopDiscovery(context, stop), { accepted: true });
+  finishSearch();
+  assert.deepEqual((await discovery).jobs, []);
+  assert.equal(searches, 1);
+  assert.equal(collections, 0);
+  assert.deepEqual(actions.stopDiscovery(context, stop), { accepted: false });
+});
+
 test('BOSS private-use salary digits are normalized before filtering', () => {
   assert.equal(decodeBossText('\uE033\uE031-\uE034\uE031K·\uE032\uE035薪'), '20-30K·14薪');
 });

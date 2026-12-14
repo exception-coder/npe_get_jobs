@@ -20,6 +20,7 @@ import getjobs.modules.recruitment.spi.RecruitmentPlatformPlugin;
 import getjobs.modules.recruitment.spi.RecruitmentSessionCapability;
 
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 /** Shared Java-side adapter for platform actions implemented inside the Node plugin. */
 public abstract class AbstractPatchrightRecruitmentPlugin implements RecruitmentPlatformPlugin,
@@ -66,9 +67,18 @@ public abstract class AbstractPatchrightRecruitmentPlugin implements Recruitment
 
     @Override
     public final BrowserJobDiscoveryResult discover(String sessionId, RecruitmentSearchPlan plan) {
-        return browserAutomation.discoverJobs(new DiscoverBrowserJobsCommand(
-                descriptor.id(), sessionId, plan.searches(), plan.filters(),
-                maxDiscoveryScrolls(), discoveryJobLimit()));
+        return browserAutomation.discoverJobs(discoveryCommand(sessionId, plan));
+    }
+
+    @Override
+    public final BrowserJobDiscoveryResult discover(String sessionId, RecruitmentSearchPlan plan,
+            BooleanSupplier stopRequested) {
+        return browserAutomation.discoverJobs(discoveryCommand(sessionId, plan), stopRequested);
+    }
+
+    private DiscoverBrowserJobsCommand discoveryCommand(String sessionId, RecruitmentSearchPlan plan) {
+        return new DiscoverBrowserJobsCommand(descriptor.id(), sessionId, plan.searches(), plan.filters(),
+                maxDiscoveryScrolls(), discoveryJobLimit());
     }
 
     /** Returns the maximum number of incremental-load attempts for this platform. */

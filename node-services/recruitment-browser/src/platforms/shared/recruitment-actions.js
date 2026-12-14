@@ -142,24 +142,49 @@ export const createRecruitmentActions = (definition) => {
     },
   };
 
+  const activeDiscoveries = new Map();
+  actions.stopDiscovery = ({ state }, { operationId }) => {
+    const discovery = activeDiscoveries.get(operationId);
+    if (!discovery || discovery.state !== state) return { accepted: false };
+    discovery.stopping = true;
+    return { accepted: true };
+  };
+
   actions.discover = async (context, input) => {
+    const discovery = { state: context.state, stopping: false };
+    const { operationId } = input;
+    if (operationId) {
+      if (activeDiscoveries.has(operationId)) throw new Error('Discovery operation is already running');
+      activeDiscoveries.set(operationId, discovery);
+    }
+    try {
+      return await discover(context, input, () => discovery.stopping);
+    } finally {
+      if (operationId) activeDiscoveries.delete(operationId);
+    }
+  };
+
+  const discover = async (context, input, stopping) => {
     const searches = input.searches?.length ? input.searches : [{ keyword: '', cityCode: '' }];
     const jobLimit = Math.max(Number(input.limit ?? 100), 1);
     const maxScrolls = Math.max(Number(input.maxScrolls ?? DEFAULT_MAX_SCROLLS), 0);
     const jobs = new Map();
     const batches = [];
     for (const [searchIndex, search] of searches.entries()) {
+      if (stopping()) break;
       // Reserve room for later regions/roles instead of letting the first city consume the run.
       const searchLimit = Math.ceil((jobLimit - jobs.size) / (searches.length - searchIndex));
       if (searchLimit <= 0) break;
       const searchTarget = jobs.size + searchLimit;
       await actions.searchJobs(context, { search, filters: input.filters });
+      if (stopping()) break;
       const initial = await actions.collectVisibleJobs(context, { limit: searchLimit });
       addBatch(initial.jobs, jobs, batches);
       let stagnantScrolls = 0;
-      for (let index = 0; index < maxScrolls && jobs.size < searchTarget; index += 1) {
+      for (let index = 0; !stopping() && index < maxScrolls && jobs.size < searchTarget; index += 1) {
         const sizeBefore = jobs.size;
         const scroll = await actions.scrollJobList(context, input.scroll || {});
+        if (stopping()) break;
         const collected = await actions.collectVisibleJobs(context, { limit: searchLimit });
         addBatch(collected.jobs.filter(job => !jobs.has(job.platformJobId || job.href))
           .slice(0, searchTarget - jobs.size), jobs, batches);

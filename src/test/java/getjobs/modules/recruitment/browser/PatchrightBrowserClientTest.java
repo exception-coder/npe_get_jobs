@@ -17,7 +17,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class PatchrightBrowserClientTest {
     @ParameterizedTest
     @ValueSource(strings = {"", "2026-09-23-prepared-contact-v8", "2026-10-13-single-submit-contact-v9",
-            "2026-10-19-reactive-contact-v10"})
+            "2026-10-19-reactive-contact-v10", "2026-10-21-keyboard-contact-v11"})
     void rejectsAReachableButStaleSidecarBeforeOpeningBrowserSession(String revision) throws Exception {
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/health", exchange -> {
@@ -45,11 +45,11 @@ class PatchrightBrowserClientTest {
     }
 
     @Test
-    void acceptsTheKeyboardContactSidecarRevision() throws Exception {
+    void acceptsTheSearchStopSidecarRevision() throws Exception {
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/health", exchange -> {
             byte[] body = ("{\"available\":true,\"engine\":\"patchright\",\"version\":\"1.60.2\","
-                    + "\"apiRevision\":\"2026-10-21-keyboard-contact-v11\"}")
+                    + "\"apiRevision\":\"2026-12-08-search-stop-v12\"}")
                     .getBytes(StandardCharsets.UTF_8);
             exchange.sendResponseHeaders(200, body.length);
             exchange.getResponseBody().write(body);

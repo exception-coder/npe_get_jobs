@@ -21,8 +21,11 @@
             <button class="source-trigger" type="button" :aria-expanded="showSources" @click="showSources = !showSources">
               <span :class="['source-dot', authenticated ? 'connected' : '']" />{{ platformName }}{{ authenticated ? ' 已登录' : ' 未登录' }}<i class="mdi mdi-chevron-down" />
             </button>
-            <button class="find-button" type="submit" :disabled="busy || interpreting || !goal.trim() || !modelReady" :title="modelReady ? '' : '请先在上方配置模型服务'">
-              <i :class="busy || interpreting ? 'mdi mdi-loading mdi-spin' : 'mdi mdi-arrow-up'" />{{ interpreting ? '正在理解' : busy ? '正在寻找' : interpretedGoal?.confirmed && !intentDirty && interpretedGoal.rawGoal === goal.trim() ? '开始寻找' : '解析求职意向' }}
+            <button v-if="canStopSearch" class="find-button" type="button" :disabled="stopping" @click="stopCurrentSearch">
+              {{ stopping ? '正在请求停止' : '停止寻找' }}
+            </button>
+            <button v-else class="find-button" type="submit" :disabled="busy || startingSearch || interpreting || !goal.trim() || !modelReady" :title="modelReady ? '' : '请先在上方配置模型服务'">
+              <i :class="busy || startingSearch || interpreting ? 'mdi mdi-loading mdi-spin' : 'mdi mdi-arrow-up'" />{{ interpreting ? '正在理解' : snapshot?.status === 'STOPPING' ? '正在停止' : busy || startingSearch ? '正在寻找' : interpretedGoal?.confirmed && !intentDirty && interpretedGoal.rawGoal === goal.trim() ? '开始寻找' : '解析求职意向' }}
             </button>
           </div>
         </form>
@@ -55,7 +58,20 @@
 
         <template v-else-if="snapshot">
           <div v-if="busy" class="searching-state">
-            <span class="search-orbit"><i class="mdi mdi-sparkles" /></span><div><h3>正在寻找合适的岗位…</h3><p>已查看 {{ snapshot.discovered }} 个机会</p></div>
+            <span class="search-orbit"><i class="mdi mdi-sparkles" /></span>
+            <div>
+              <h3>{{ snapshot.status === 'STOPPING' ? '正在停止寻找…' : '正在寻找合适的岗位…' }}</h3>
+              <p>已查看 {{ snapshot.discovered }} 个机会</p>
+              <p v-if="snapshot.status === 'STOPPING'">当前操作结束后停止，已入库的岗位会保留。</p>
+              <p v-if="progressUnavailable" role="status">暂时无法读取进度，正在重试。</p>
+              <p v-if="stopError" role="alert">{{ stopError }}</p>
+            </div>
+          </div>
+
+          <div v-else-if="snapshot.status === 'CANCELLED'" class="empty-result">
+            <h3>已停止寻找</h3>
+            <p>已入库的岗位可以在岗位库查看。</p>
+            <button type="button" @click="activeView = 'history'">查看岗位库</button>
           </div>
 
           <template v-else>
@@ -133,11 +149,13 @@ import {
   confirmRecruitmentGoal,
   interpretRecruitmentGoal,
   loadActiveRecruitmentGoal,
+  loadActiveSearch,
   loadPlatformSessionStatus,
   loadWorkflow,
   openPlatformSession,
   prepareWorkflowContact,
   startWorkflow,
+  stopSearch,
   startJobWorkflow,
   type ContactPreparation,
   type RecruitmentJob,
@@ -165,6 +183,10 @@ const showProcess = ref(false);
 const goal = ref(localStorage.getItem('career-flow:last-goal') ?? '');
 const interpretedGoal = ref<RecruitmentGoal | null>(null);
 const interpreting = ref(false);
+const startingSearch = ref(false);
+const stopping = ref(false);
+const stopError = ref('');
+const progressUnavailable = ref(false);
 const intentDirty = ref(false);
 const snapshot = ref<WorkflowSnapshot | null>(null);
 const error = ref('');
@@ -182,6 +204,7 @@ const confirmingContact = ref(false);
 const contactError = ref('');
 let pollTimer: number | undefined;
 let sessionPollTimer: number | undefined;
+let disposed = false;
 
 const workspaceViews = [
   { id: 'operate', title: '今天' },
@@ -189,7 +212,9 @@ const workspaceViews = [
   { id: 'assets', title: '策略与资产' },
 ] as const;
 const suggestions = ['Java 高级工程师', '产品经理', '前端工程师'];
-const busy = computed(() => snapshot.value?.status === 'QUEUED' || snapshot.value?.status === 'RUNNING');
+const busy = computed(() => ['QUEUED', 'RUNNING', 'STOPPING'].includes(snapshot.value?.status ?? ''));
+const canStopSearch = computed(() => busy.value && snapshot.value?.stage !== 'CONTACT'
+  && snapshot.value?.status !== 'STOPPING');
 const platformName = computed(() => platforms.value.find(({ id }) => id === selectedPlatform.value)?.title ?? selectedPlatform.value);
 const selectedPlatformCode = computed(() => selectedPlatform.value as PlatformCode);
 const platformStatusLabel = computed(() => authenticated.value ? '已登录' : openingSession.value ? '正在检查' : '未登录');
@@ -205,7 +230,7 @@ loadRecruitmentPlatforms().then((value) => { platforms.value = value; }).catch((
 
 async function start() {
   if (!modelReady.value) return;
-  if (!goal.value.trim() || busy.value || interpreting.value) return;
+  if (!goal.value.trim() || busy.value || startingSearch.value || interpreting.value) return;
   error.value = '';
   localStorage.setItem('career-flow:last-goal', goal.value.trim());
   if (!interpretedGoal.value?.card || interpretedGoal.value.rawGoal !== goal.value.trim()) {
@@ -229,13 +254,14 @@ async function start() {
   }
   pendingStart.value = false;
   stopPolling(); resetContactSelection();
+  startingSearch.value = true; stopError.value = ''; progressUnavailable.value = false;
   try {
     snapshot.value = await startWorkflow(selectedPlatform.value, interpretedGoal.value.id);
     schedulePoll();
   } catch (reason) {
     handleAuthenticationFailure(reason);
     error.value = reason instanceof Error ? reason.message : '暂时无法开始寻找';
-  }
+  } finally { startingSearch.value = false; }
 }
 
 async function confirmIntent(card: import('@/shared/api/recruitment').IntentCard) {
@@ -350,11 +376,49 @@ async function confirmContact(options: import('@/shared/api/recruitment').Contac
 
 function schedulePoll() {
   stopPolling();
-  if (!snapshot.value || !['QUEUED', 'RUNNING'].includes(snapshot.value.status)) return;
+  const current = snapshot.value;
+  if (disposed || !current || !busy.value) return;
   pollTimer = window.setTimeout(async () => {
-    try { if (snapshot.value) snapshot.value = await loadWorkflow(snapshot.value.taskId); schedulePoll(); }
-    catch (reason) { error.value = reason instanceof Error ? reason.message : '无法读取寻找进度'; }
-  }, 1200);
+    try {
+      const next = await loadWorkflow(current.taskId);
+      if (snapshot.value !== current || disposed) return;
+      snapshot.value = next;
+      progressUnavailable.value = false;
+    } catch {
+      if (snapshot.value !== current || disposed) return;
+      progressUnavailable.value = true;
+    }
+    schedulePoll();
+  }, progressUnavailable.value ? 2500 : 1200);
+}
+
+async function restoreActiveSearch(platform: string) {
+  try {
+    const active = await loadActiveSearch(platform);
+    if (disposed || platform !== selectedPlatform.value || snapshot.value || startingSearch.value) return;
+    snapshot.value = active;
+    schedulePoll();
+  } catch {
+    if (disposed || platform !== selectedPlatform.value || snapshot.value || startingSearch.value) return;
+    stopPolling();
+    pollTimer = window.setTimeout(() => void restoreActiveSearch(platform), 2500);
+  }
+}
+
+async function stopCurrentSearch() {
+  const taskId = snapshot.value?.taskId;
+  if (!taskId || !canStopSearch.value || stopping.value) return;
+  stopping.value = true;
+  stopError.value = '';
+  try {
+    const next = await stopSearch(taskId);
+    if (disposed || snapshot.value?.taskId !== taskId || !busy.value) return;
+    snapshot.value = next;
+    progressUnavailable.value = false;
+    schedulePoll();
+  } catch {
+    if (snapshot.value?.taskId === taskId) stopError.value = '未能提交停止请求，请再试一次。';
+  } finally { stopping.value = false; }
 }
 
 function openAssets(capability: string) {
@@ -385,7 +449,9 @@ function handleAuthenticationFailure(reason: unknown) {
 }
 
 watch(selectedPlatform, () => {
-  stopSessionPolling(); sessionId.value = ''; authenticated.value = false; snapshot.value = null; error.value = ''; resetContactSelection();
+  stopPolling(); stopSessionPolling(); sessionId.value = ''; authenticated.value = false; snapshot.value = null;
+  error.value = ''; stopError.value = ''; progressUnavailable.value = false; resetContactSelection();
+  void restoreActiveSearch(selectedPlatform.value);
 });
 watch([selectedPlatform, activeView], ([platform, view]) => {
   void router.replace({ query: { ...route.query, platform, view, ...(showSources.value ? { sources: 'open' } : {}) } });
@@ -400,6 +466,7 @@ watch(contactGreeting, value => {
 
 onMounted(async () => {
   void candidateIntroduction.load();
+  void restoreActiveSearch(selectedPlatform.value);
   const initialInput = goal.value;
   try {
     const activeGoal = await loadActiveRecruitmentGoal();
@@ -411,7 +478,7 @@ onMounted(async () => {
     // The editor remains usable when no backend goal exists yet.
   }
 });
-onBeforeUnmount(() => { stopPolling(); stopSessionPolling(); });
+onBeforeUnmount(() => { disposed = true; stopPolling(); stopSessionPolling(); });
 </script>
 
 <style scoped lang="scss">

@@ -6,6 +6,7 @@ import getjobs.modules.recruitment.spi.RecruitmentJobMatcher;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 /** Returns visible recommendations, including uncertain and rejected jobs with their reasons. */
 @Service
@@ -19,6 +20,11 @@ public class RecruitmentJobSelectionService {
     }
 
     public List<RecruitmentJob> select(List<RecruitmentJob> jobs, RecruitmentGoalConditions goal) {
+        return select(jobs, goal, () -> false);
+    }
+
+    public List<RecruitmentJob> select(List<RecruitmentJob> jobs, RecruitmentGoalConditions goal,
+            BooleanSupplier stopRequested) {
         if (goal == null || !goal.additionalConditions().containsKey("intentCard")) {
             throw new IllegalArgumentException("请先确认求职意向卡");
         }
@@ -27,6 +33,9 @@ public class RecruitmentJobSelectionService {
         List<RecruitmentJob> evaluated = new java.util.ArrayList<>(jobs.size());
         List<RecruitmentJob> fresh = new java.util.ArrayList<>(jobs.size());
         for (RecruitmentJob job : jobs) {
+            if (stopRequested.getAsBoolean()) {
+                break;
+            }
             RecruitmentJob result = cached.get(job.platformJobId());
             if (result == null) {
                 result = matcher.match(job, goal);

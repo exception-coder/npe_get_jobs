@@ -12,6 +12,11 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.function.BooleanSupplier;
 
 import getjobs.modules.recruitment.domain.RecruitmentJob;
 import getjobs.modules.recruitment.domain.RecruitmentPlatformId;
@@ -20,7 +25,7 @@ import getjobs.modules.recruitment.domain.RecruitmentPlatformId;
 @Component
 @EnableConfigurationProperties(PatchrightProperties.class)
 public class PatchrightBrowserClient implements BrowserAutomationPort {
-    private static final String REQUIRED_API_REVISION = "2026-10-21-keyboard-contact-v11";
+    private static final String REQUIRED_API_REVISION = "2026-12-08-search-stop-v12";
     private static final Duration DEFAULT_REQUEST_TIMEOUT = Duration.ofSeconds(45);
     private static final Duration ACTION_REQUEST_TIMEOUT = Duration.ofMinutes(10);
 
@@ -58,8 +63,49 @@ public class PatchrightBrowserClient implements BrowserAutomationPort {
     @Override
     public BrowserJobDiscoveryResult discoverJobs(DiscoverBrowserJobsCommand command) {
         DiscoveryInput input = new DiscoveryInput(
-                command.searches(), command.filters(), command.maxScrolls(), command.limit());
+                command.searches(), command.filters(), command.maxScrolls(), command.limit(), null);
         return action(command.platformId(), command.sessionId(), "discover", input, BrowserJobDiscoveryResult.class);
+    }
+
+    @Override
+    public BrowserJobDiscoveryResult discoverJobs(DiscoverBrowserJobsCommand command, BooleanSupplier stopRequested) {
+        requireCompatibleSidecar();
+        String operationId = UUID.randomUUID().toString();
+        String platform = command.platformId().value();
+        BrowserActionRequest request = new BrowserActionRequest(command.sessionId(), platform, "discover",
+                new DiscoveryInput(command.searches(), command.filters(), command.maxScrolls(), command.limit(),
+                        operationId));
+        BrowserActionRequest stop = new BrowserActionRequest(command.sessionId(), platform, "stopDiscovery",
+                Map.of("operationId", operationId));
+        var pending = httpClient.sendAsync(postRequest("/v1/actions", request, ACTION_REQUEST_TIMEOUT),
+                HttpResponse.BodyHandlers.ofString());
+        boolean accepted = false;
+        try {
+            while (true) {
+                try {
+                    return decode(pending.get(250, TimeUnit.MILLISECONDS), BrowserJobDiscoveryResult.class);
+                } catch (TimeoutException exception) {
+                    if (!accepted && stopRequested.getAsBoolean()) {
+                        accepted = requestDiscoveryStop(stop);
+                    }
+                }
+            }
+        } catch (InterruptedException exception) {
+            pending.cancel(true);
+            Thread.currentThread().interrupt();
+            throw new BrowserAutomationException("Patchright discovery interrupted", exception);
+        } catch (ExecutionException | IOException exception) {
+            throw new BrowserAutomationException("Patchright discovery failed", exception);
+        }
+    }
+
+    private boolean requestDiscoveryStop(BrowserActionRequest request) {
+        try {
+            return post("/v1/actions", request, DiscoveryStop.class, Duration.ofSeconds(3)).accepted();
+        } catch (BrowserAutomationException exception) {
+            // Wait for the discovery response before releasing the shared browser session.
+            return false;
+        }
     }
 
     @Override
@@ -102,13 +148,16 @@ public class PatchrightBrowserClient implements BrowserAutomationPort {
     }
 
     private <T> T post(String path, Object body, Class<T> responseType, Duration timeout) {
+        return exchange(postRequest(path, body, timeout), responseType);
+    }
+
+    private HttpRequest postRequest(String path, Object body, Duration timeout) {
         try {
-            HttpRequest request = HttpRequest.newBuilder(resolve(path))
+            return HttpRequest.newBuilder(resolve(path))
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body)))
                     .timeout(timeout)
                     .build();
-            return exchange(request, responseType);
         } catch (IOException exception) {
             throw new BrowserAutomationException("failed to serialize Patchright request", exception);
         }
@@ -116,17 +165,20 @@ public class PatchrightBrowserClient implements BrowserAutomationPort {
 
     private <T> T exchange(HttpRequest request, Class<T> responseType) {
         try {
-            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                throw new BrowserAutomationException("Patchright sidecar returned " + response.statusCode() + ": " + response.body());
-            }
-            return objectMapper.readValue(response.body(), responseType);
+            return decode(httpClient.send(request, HttpResponse.BodyHandlers.ofString()), responseType);
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             throw new BrowserAutomationException("Patchright request interrupted", exception);
         } catch (IOException exception) {
             throw new BrowserAutomationException("Patchright sidecar is unavailable", exception);
         }
+    }
+
+    private <T> T decode(HttpResponse<String> response, Class<T> responseType) throws IOException {
+        if (response.statusCode() < 200 || response.statusCode() >= 300) {
+            throw new BrowserAutomationException("Patchright sidecar returned " + response.statusCode() + ": " + response.body());
+        }
+        return objectMapper.readValue(response.body(), responseType);
     }
 
     private URI resolve(String path) {
@@ -137,9 +189,12 @@ public class PatchrightBrowserClient implements BrowserAutomationPort {
             List<BrowserSearch> searches,
             Map<String, Object> filters,
             int maxScrolls,
-            int limit
+            int limit,
+            String operationId
     ) {
     }
+
+    private record DiscoveryStop(boolean accepted) { }
 
     private record ContactInput(
             List<RecruitmentJob> jobs,

@@ -16,9 +16,18 @@
           </div>
         </details>
         </div>
-        <h4>筛选要求</h4>
+        <div class="section-heading filter-heading">
+          <h4>筛选要求</h4>
+          <label class="filter-picker"><span>添加筛选</span>
+            <select ref="filterPicker" aria-label="添加筛选" @input.stop @change.stop="addFilter">
+              <option value="" disabled selected>选择筛选项</option>
+              <option v-for="(label, key) in availableLabels" :key="key" :value="key">{{ label }}</option>
+              <option value="custom">自定义条件</option>
+            </select>
+          </label>
+        </div>
         <div class="requirements">
-          <details v-for="(label, key) in visibleLabels" :key="key" class="requirement">
+          <details v-for="(label, key) in visibleLabels" :id="`requirement-${key}`" :key="key" class="requirement">
             <summary class="requirement-summary"><span>{{ label }}</span><strong>{{ draft.requirements[key].state === 'unrestricted' ? '不限' : draft.requirements[key].value.join('、') || '待补充' }}</strong><small>{{ draft.requirements[key].state === 'specified' ? strengthLabels[draft.requirements[key].strength || 'prefer'] : '' }}</small><span class="edit-hint">编辑</span></summary>
             <div class="requirement-editor">
             <div class="requirement-controls">
@@ -30,16 +39,15 @@
             </div>
           </details>
         </div>
-        <button v-if="missingCount" type="button" class="more-conditions" :aria-expanded="showUnspecified" @click="showUnspecified = !showUnspecified">{{ showUnspecified ? '收起未设置条件' : `补充其他条件（${missingCount}）` }}</button>
-        <details v-if="Object.keys(draft.candidateContext).length"><summary>个人背景 · 用于资格核验，不作为搜索限制</summary><label v-for="(_, key) in draft.candidateContext" :key="key">{{ backgroundLabels[key] || key }}<input v-model="draft.candidateContext[key]" required maxlength="1000" /></label></details>
-        <div class="section-heading"><h4>补充条件</h4><button type="button" @click="addCondition">添加条件</button></div>
-        <p v-if="!draft.additionalRequirements.length" class="muted">没有补充要求。可添加专业准入、排除外包等条件。</p>
-        <div v-for="(condition, index) in draft.additionalRequirements" :key="condition.id" class="condition">
+        <p v-if="!Object.keys(visibleLabels).length && !draft.additionalRequirements.length" class="muted">按目标职位寻找。可按需添加城市、薪资或其他筛选。</p>
+        <h4 v-if="draft.additionalRequirements.length">自定义条件</h4>
+        <div v-for="(condition, index) in draft.additionalRequirements" :id="`condition-${condition.id}`" :key="condition.id" class="condition">
           <label>条件说明<textarea v-model="condition.description" required maxlength="1000" @input="condition.evidence = '用户编辑：' + condition.description" /></label>
-          <label>强度<select v-model="condition.strength"><option value="must">必须满足</option><option value="prefer">优先考虑</option><option value="exclude">排除</option></select></label>
+          <label>强度<select v-model="condition.strength" aria-label="自定义条件强度"><option value="must">必须满足</option><option value="prefer">优先考虑</option><option value="exclude">排除</option></select></label>
           <label>适用职位（不选为全部）<select v-model="condition.appliesTo" multiple><option v-for="position in draft.targetPositions" :key="position.id" :value="position.id">{{ position.name }}</option></select></label>
           <button type="button" @click="draft.additionalRequirements.splice(index, 1); markDirty()">移除条件</button>
         </div>
+        <details v-if="Object.keys(draft.candidateContext).length"><summary>个人背景 · 用于资格核验</summary><label v-for="(_, key) in draft.candidateContext" :key="key">{{ backgroundLabels[key] || key }}<input v-model="draft.candidateContext[key]" required maxlength="1000" /></label></details>
       </fieldset>
       <p v-if="validationError" role="alert" class="error">{{ validationError }}</p>
       <footer><span>确认后保存新版本，再按职位词寻找；不会自动投递。</span><button type="submit" :disabled="saving">{{ saving ? '正在保存…' : '确认意向并开始寻找' }}</button></footer>
@@ -48,40 +56,68 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import type { IntentCard, RecruitmentGoal } from '@/shared/api/recruitment';
 const props = defineProps<{ goal: RecruitmentGoal; saving: boolean }>();
 const emit = defineEmits<{ confirm: [card: IntentCard]; dirty: [] }>();
 const draft = ref<IntentCard | null>(null);
 const dirty = ref(false);
 const validationError = ref('');
-const showUnspecified = ref(false);
 const editingPosition = ref<string | null>(null);
+const filterPicker = ref<HTMLSelectElement | null>(null);
 const preferenceLabels: Record<string, string> = { preferred: '优先考虑', acceptable: '可以考虑', conditional: '选择性考虑', excluded: '不考虑' };
 function onPositionToggle(id: string, event: Event) {
   if ((event.target as HTMLDetailsElement).open) editingPosition.value = id;
   else if (editingPosition.value === id) editingPosition.value = null;
 }
 const strengthLabels: Record<string, string> = { must: '必须', prefer: '优先', exclude: '排除' };
-const labels: Record<string, string> = { regions: '区域', positionTypes: '职位类型', employmentTypes: '求职类型', salary: '薪资待遇', experienceRequirements: '工作经验要求', educationRequirements: '学历要求', companyIndustries: '公司行业', companySizes: '公司规模', financingStages: '融资阶段' };
+const labels: Record<string, string> = { regions: '区域', salary: '薪资待遇', positionTypes: '职位类型', employmentTypes: '求职类型', experienceRequirements: '工作经验要求', educationRequirements: '学历要求', companyIndustries: '公司行业', companySizes: '公司规模', financingStages: '融资阶段' };
 const backgroundLabels: Record<string, string> = { educationLevel: '学历层次', educationStatus: '在读状态', major: '专业', researchAreas: '研究方向', workExperience: '工作经验' };
-const missingCount = computed(() => Object.keys(labels).filter(key => draft.value?.requirements[key].state === 'unspecified').length);
-const visibleLabels = computed(() => Object.fromEntries(Object.entries(labels).filter(([key]) => showUnspecified.value || draft.value?.requirements[key].state !== 'unspecified')));
+const visibleLabels = computed(() => Object.fromEntries(Object.entries(labels).filter(([key]) => {
+  const state = draft.value?.requirements[key]?.state;
+  return state === 'specified' || state === 'unrestricted';
+})));
+const availableLabels = computed(() => Object.fromEntries(Object.entries(labels).filter(([key]) => !visibleLabels.value[key])));
 watch(() => props.goal, value => { draft.value = value.card ? JSON.parse(JSON.stringify(value.card)) : null; dirty.value = false; validationError.value = ''; }, { immediate: true });
 function split(value: string) { return value.split(/[、，,\n]/).map(item => item.trim()).filter(Boolean); }
 function markDirty() { dirty.value = true; emit('dirty'); }
-function changeState(key: string) {
+async function changeState(key: string) {
   const item = draft.value!.requirements[key];
   item.value = []; item.range = null;
   item.strength = item.state === 'specified' ? 'prefer' : null;
   item.evidence = item.state === 'unrestricted' ? '用户选择不限' : null;
+  if (item.state === 'unspecified') {
+    await nextTick();
+    filterPicker.value?.focus();
+  }
 }
 function updateValue(key: string, value: string) {
   const item = draft.value!.requirements[key];
   item.value = split(value); item.range = null; item.evidence = '用户编辑：' + value;
 }
 function addPosition() { const id = crypto.randomUUID(); draft.value!.targetPositions.push({ id, name: '', searchTerms: [], preference: 'acceptable' }); editingPosition.value = id; markDirty(); }
-function addCondition() { draft.value!.additionalRequirements.push({ id: crypto.randomUUID(), appliesTo: [], description: '', strength: 'prefer', evidence: '' }); markDirty(); }
+async function addFilter(event: Event) {
+  const picker = event.target as HTMLSelectElement;
+  const key = picker.value;
+  picker.value = '';
+  if (!draft.value || !key) return;
+  if (key === 'custom') {
+    const id = crypto.randomUUID();
+    draft.value.additionalRequirements.push({ id, appliesTo: [], description: '', strength: 'prefer', evidence: '' });
+    markDirty();
+    await nextTick();
+    document.getElementById(`condition-${id}`)?.querySelector('textarea')?.focus();
+    return;
+  }
+  draft.value.requirements[key] = { state: 'specified', value: [], range: null, strength: 'prefer', evidence: null };
+  markDirty();
+  await nextTick();
+  const editor = document.getElementById(`requirement-${key}`);
+  if (editor instanceof HTMLDetailsElement) {
+    editor.open = true;
+    editor.querySelector('input')?.focus();
+  }
+}
 function submit() {
   if (!draft.value?.targetPositions.length) { validationError.value = '请至少保留一个目标职位'; return; }
   const ids = new Set(draft.value.targetPositions.map(position => position.id));
@@ -118,7 +154,9 @@ button:disabled { opacity: .5; cursor: wait; } button:hover:not(:disabled) { bac
 .edit-hint { margin-left: auto; color: var(--accent); font-size: 12px; }
 .requirement-editor { display: grid; gap: 10px; padding-top: 8px; }
 .requirement-editor .evidence { margin-top: 0; }
-.more-conditions { margin-top: var(--space-4); }
+.filter-heading { margin: var(--space-6) 0 var(--space-4); }
+.filter-heading h4 { margin: 0; }
+.filter-picker { grid-template-columns: auto minmax(120px, 1fr); align-items: center; }
 select:not([multiple]) { appearance: none; padding-right: 32px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23766b5e' stroke-width='1.5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .condition { display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 12px; align-items: end; margin-bottom: var(--space-4); }

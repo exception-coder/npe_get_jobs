@@ -4,10 +4,12 @@ import getjobs.modules.recruitment.browser.BrowserContactPreparationResult;
 import getjobs.modules.recruitment.workflow.RecruitmentWorkflowService;
 import getjobs.modules.recruitment.workflow.RecruitmentWorkflowSnapshot;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -32,6 +34,17 @@ public class RecruitmentWorkflowController {
     @GetMapping("/{taskId}")
     public RecruitmentWorkflowSnapshot status(@PathVariable UUID taskId) {
         return workflowService.require(taskId);
+    }
+
+    @GetMapping("/active")
+    public ResponseEntity<RecruitmentWorkflowSnapshot> activeSearch(@RequestParam String platform) {
+        var active = workflowService.activeSearch(platform);
+        return active == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(active);
+    }
+
+    @PostMapping("/{taskId}/stop")
+    public RecruitmentWorkflowSnapshot stopSearch(@PathVariable UUID taskId) {
+        return workflowService.stopSearch(taskId);
     }
 
     @PostMapping("/from-job")

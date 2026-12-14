@@ -22,20 +22,26 @@ test('intent card edits natural-language requirements and confirms without platf
       }));
       await page.goto(process.env.NPE_UI_TEST_URL + '/__intent_preview');
       assert.equal(await page.getByLabel('区域状态').count(), 0);
-      await page.getByRole('button', { name: '补充其他条件（9）' }).click();
-      await page.locator('.requirement-summary').filter({ hasText: '区域' }).click();
-      await page.getByLabel('区域状态').selectOption('specified');
+      const addFilter = page.getByLabel('添加筛选', { exact: true });
+      await addFilter.selectOption('companySizes');
+      await page.getByLabel('公司规模状态').selectOption('unspecified');
+      assert.equal(await page.locator('.requirement-summary').count(), 0);
+      await addFilter.selectOption('regions');
       await page.getByLabel('区域内容').fill('广州、深圳');
       await page.getByLabel('区域强度').selectOption('must');
+      await addFilter.selectOption('custom');
+      await page.getByLabel('条件说明').fill('排除外包');
+      await page.getByLabel('自定义条件强度', { exact: true }).selectOption('exclude');
       await page.getByRole('button', { name: '确认意向并开始寻找' }).click();
       const saved = JSON.parse(await page.locator('body').getAttribute('data-confirmed'));
       assert.deepEqual(saved.requirements.regions.value, ['广州', '深圳']);
       assert.equal(saved.requirements.regions.strength, 'must');
       assert.equal(saved.requirements.educationRequirements.state, 'unspecified');
       assert.equal(saved.candidateContext.educationStatus, '在读');
+      assert.equal(saved.additionalRequirements[0].description, '排除外包');
+      assert.equal(saved.additionalRequirements[0].strength, 'exclude');
       assert.notEqual(await page.getByLabel('区域状态').evaluate(el => getComputedStyle(el).backgroundImage), 'none');
       await page.locator('.requirement-summary').filter({ hasText: '区域' }).click();
-      await page.getByRole('button', { name: '收起未设置条件' }).click();
       assert.equal(await page.locator('.requirement-summary').count(), 1);
       await page.screenshot({ path: process.env.TEMP + '/npe-intent-desktop.png', fullPage: true });
       await page.setViewportSize({ width: 375, height: 812 });
@@ -87,5 +93,48 @@ test('workspace parses first, requires confirmation, then starts with confirmed 
       await page.getByRole('heading', { name: '暂时没有找到岗位' }).waitFor();
       assert.equal(calls.filter(path => path.endsWith('/workflows')).length, 1);
       await page.screenshot({ path: process.env.TEMP + '/npe-intent-workspace.png', fullPage: true });
+    } finally { await browser.close(); }
+  });
+
+test('workspace restores an active search, retries progress and stops it without blocking navigation',
+  { skip: !process.env.NPE_UI_TEST_URL }, async () => {
+    const browser = await chromium.launch({ channel: 'chrome', headless: true });
+    try {
+      const page = await browser.newPage({ viewport: { width: 375, height: 812 } });
+      let status = 'RUNNING';
+      let polls = 0;
+      let stopCalls = 0;
+      const snapshot = () => ({ taskId: 'search-1', platform: 'boss', goalId: 1, status, stage: 'DISCOVER',
+        jobs: [], contactResults: [], discovered: 4, filtered: 0, matched: 0, contacted: 0 });
+      await page.route('**/api/**', async route => {
+        const path = new URL(route.request().url()).pathname;
+        if (!path.startsWith('/api/')) return route.continue();
+        let body = null;
+        if (path.endsWith('/model-settings')) body = { configured: true, model: 'deepseek-chat', models: [] };
+        else if (path.endsWith('/profile')) body = { selfIntroduction: '', introductionRequired: false };
+        else if (path.endsWith('/workflows/active')) body = snapshot();
+        else if (path.endsWith('/workflows/search-1/stop')) {
+          stopCalls += 1;
+          status = 'STOPPING';
+          body = snapshot();
+        } else if (path.endsWith('/workflows/search-1')) {
+          if (++polls === 1) return route.fulfill({ status: 503, body: '{}' });
+          if (status === 'STOPPING') status = 'CANCELLED';
+          body = snapshot();
+        } else if (path.endsWith('/jobs')) body = { content: [], totalElements: 0, number: 0 };
+        else if (path.endsWith('/platforms')) body = [];
+        await route.fulfill({ contentType: 'application/json', body: JSON.stringify(body) });
+      });
+      await page.goto(process.env.NPE_UI_TEST_URL + '/workspace?view=operate&platform=boss');
+      await page.getByRole('button', { name: '停止寻找' }).waitFor();
+      await page.getByText('暂时无法读取进度，正在重试。').waitFor();
+      await page.getByRole('button', { name: '岗位库', exact: true }).click();
+      await page.getByRole('heading', { name: '岗位库', exact: true }).waitFor();
+      await page.getByRole('button', { name: '今天', exact: true }).click();
+      await page.getByRole('button', { name: '停止寻找' }).click();
+      await page.getByRole('heading', { name: '正在停止寻找…' }).waitFor();
+      await page.getByRole('heading', { name: '已停止寻找' }).waitFor();
+      assert.equal(await page.getByRole('button', { name: '停止寻找' }).count(), 0);
+      assert.equal(stopCalls, 1);
     } finally { await browser.close(); }
   });

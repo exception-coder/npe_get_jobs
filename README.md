@@ -123,6 +123,7 @@ BOSS 直聘当前以岗位搜索或推荐接口响应作为岗位数据主源。
 - 筛选条件默认显示摘要；点击编辑可设置必须、优先或排除。「补充其他条件」中可填写未说明项，原文依据可展开核对。
 - 核对后点击「确认意向并开始寻找」，保存新的意向版本并进入搜索；平台未登录时先扫码。不要把整段描述直接作为搜索词。
 - 解析失败时原文保留，不会自动搜索。输出截断、接口失败和 JSON 校验失败会分别提示。
+- 寻找期间可以浏览岗位库。点击「停止寻找」后，当前浏览器操作或岗位匹配结束，随后停止后续步骤并保留已入库的岗位。刷新工作台可恢复正在运行的任务。
 
 ### 3. 自动投递岗位库中尚未投递的岗位
 
@@ -372,10 +373,14 @@ npe_get_jobs/
 | `GET` | `/api/recruitment/goals/active` | 查询当前激活的岗位目标 |
 | `POST` | `/api/recruitment/goals/confirm` | 确认意向并保存新版本 |
 | `GET/PUT` | `/api/recruitment/model-settings` | 读取模型配置状态或保存配置，读取不返回 Key |
+| `POST` | `/api/recruitment/model-settings/models` | 本机工作台按当前表单读取兼容服务模型列表 |
+| `POST` | `/api/recruitment/model-settings/test-connection` | 本机工作台测试模型连接和 JSON 输出，测试不会保存配置 |
 | `GET/POST` | `/api/recruitment/auto-delivery` | 查询批次进度或明确授权今日自动投递 |
 | `POST` | `/api/recruitment/auto-delivery/stop` | 停止后续岗位，不撤回已发送消息 |
 | `POST` | `/api/recruitment/workflows` | 在登录校验通过后启动岗位工作流 |
 | `GET` | `/api/recruitment/workflows/{taskId}` | 查询运行状态、阶段和候选岗位 |
+| `GET` | `/api/recruitment/workflows/active?platform=boss` | 查询该平台正在运行或停止中的寻找任务 |
+| `POST` | `/api/recruitment/workflows/{taskId}/stop` | 停止普通寻找并保留已入库岗位 |
 | `POST` | `/api/recruitment/workflows/{taskId}/contact/prepare` | 无副作用地检查沟通入口和编辑器 |
 | `POST` | `/api/recruitment/workflows/{taskId}/contact` | 在显式确认后执行联系动作 |
 
@@ -405,7 +410,7 @@ mvn clean package
 curl http://127.0.0.1:8081/api/recruitment/browser/health
 ```
 
-本轮 BOSS 联系流程的 `apiRevision` 为 `2026-10-21-keyboard-contact-v11`。更新后需同时重启 Spring Boot 和 Node sidecar；只拉取源码或重启其中一个服务，不代表运行中的流程已经更新。旧修订号会被后端判为不可用。
+浏览器服务的 `apiRevision` 为 `2026-12-08-search-stop-v12`。更新后需同时重启 Spring Boot 和 Node sidecar。后端会拒绝旧修订的浏览器服务。
 
 真实平台回归应遵守以下顺序：登录检查、岗位搜索、初始采集、单次滚动、增量登记、筛选匹配、沟通准备。除非用户明确要求并确认候选清单，否则不得执行发送动作。
 

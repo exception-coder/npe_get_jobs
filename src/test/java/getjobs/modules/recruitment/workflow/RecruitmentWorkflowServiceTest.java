@@ -30,9 +30,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
@@ -79,7 +83,7 @@ class RecruitmentWorkflowServiceTest {
 
         RecruitmentWorkflowSnapshot result = service.start("boss", 1L);
 
-        verify(selection).select(List.of(), goal);
+        verify(selection).select(eq(List.of()), eq(goal), any(BooleanSupplier.class));
         assertThat(result.status()).isEqualTo(WorkflowStatus.COMPLETED);
         assertThat(result.contactResults()).contains(
                 new ContactResult("boss-1", ContactResult.ContactStatus.SKIPPED, "ALREADY_CONTACTED"));
@@ -100,7 +104,7 @@ class RecruitmentWorkflowServiceTest {
                 List.of(), null, null, null, null, List.of(), List.of(), List.of(), List.of(), null, Map.of());
         when(planService.resolve(plugin.descriptor().id(), 1L))
                 .thenReturn(new RecruitmentSearchPlan(List.of(new BrowserSearch("Java", "101020100")), Map.of(), "hello", goal));
-        when(selectionService.select(List.of(job), goal)).thenReturn(List.of(job));
+        when(selectionService.select(eq(List.of(job)), eq(goal), any(BooleanSupplier.class))).thenReturn(List.of(job));
         TaskExecutor directExecutor = Runnable::run;
         RecruitmentWorkflowService service = new RecruitmentWorkflowService(
                 new RecruitmentPlatformRegistry(List.of(plugin)), planService, selectionService,
@@ -141,7 +145,7 @@ class RecruitmentWorkflowServiceTest {
                 List.of(), null, null, null, null, List.of(), List.of(), List.of(), List.of(), null, Map.of());
         when(planService.resolve(plugin.descriptor().id(), 1L))
                 .thenReturn(new RecruitmentSearchPlan(List.of(), Map.of(), "hello", goal));
-        when(selectionService.select(List.of(job), goal)).thenReturn(List.of(job));
+        when(selectionService.select(eq(List.of(job)), eq(goal), any(BooleanSupplier.class))).thenReturn(List.of(job));
         RecruitmentWorkflowService service = new RecruitmentWorkflowService(
                 new RecruitmentPlatformRegistry(List.of(plugin)), planService, selectionService,
                 mock(RecruitmentJobRegistryService.class), mock(RecruitmentContactHistoryService.class), Runnable::run);
@@ -188,7 +192,7 @@ class RecruitmentWorkflowServiceTest {
                 List.of(), null, null, null, null, List.of(), List.of(), List.of(), List.of(), null, Map.of());
         when(planService.resolve(plugin.descriptor().id(), 1L))
                 .thenReturn(new RecruitmentSearchPlan(List.of(), Map.of(), "hello", goal));
-        when(selectionService.select(List.of(job), goal)).thenReturn(List.of(job));
+        when(selectionService.select(eq(List.of(job)), eq(goal), any(BooleanSupplier.class))).thenReturn(List.of(job));
         RecruitmentWorkflowService service = new RecruitmentWorkflowService(
                 new RecruitmentPlatformRegistry(List.of(plugin)), planService, selectionService,
                 mock(RecruitmentJobRegistryService.class), mock(RecruitmentContactHistoryService.class), Runnable::run);
@@ -202,6 +206,58 @@ class RecruitmentWorkflowServiceTest {
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("log in before continuing");
         assertThat(plugin.prepareCalls).hasValue(0);
+        assertThat(plugin.contactCalls).hasValue(0);
+    }
+
+    @Test
+    void stoppingAQueuedSearchPreventsBrowserDiscoveryAndReleasesPlatform() {
+        FakePlugin plugin = new FakePlugin(null);
+        AtomicReference<Runnable> queued = new AtomicReference<>();
+        var service = new RecruitmentWorkflowService(
+                new RecruitmentPlatformRegistry(List.of(plugin)), mock(RecruitmentSearchPlanService.class),
+                mock(RecruitmentJobSelectionService.class), mock(RecruitmentJobRegistryService.class),
+                mock(RecruitmentContactHistoryService.class), queued::set);
+
+        var started = service.start("boss", 1L);
+        assertThat(service.activeSearch("boss")).isEqualTo(started);
+        var stopping = service.stopSearch(started.taskId());
+        assertThat(stopping.status()).isEqualTo(WorkflowStatus.STOPPING);
+        assertThat(service.stopSearch(started.taskId())).isEqualTo(stopping);
+        queued.get().run();
+
+        assertThat(service.require(started.taskId()).status()).isEqualTo(WorkflowStatus.CANCELLED);
+        assertThat(service.activeSearch("boss")).isNull();
+        assertThat(plugin.discoveryCalls).hasValue(0);
+        assertThat(service.start("boss", 1L).taskId()).isNotEqualTo(started.taskId());
+    }
+
+    @Test
+    void stopDuringSelectionKeepsRegisteredJobsAndDisablesContact() {
+        var job = new RecruitmentJob("boss-1", "Java", "Company", "City", "", "", "");
+        var plugin = new FakePlugin(job);
+        var plans = mock(RecruitmentSearchPlanService.class);
+        var selection = mock(RecruitmentJobSelectionService.class);
+        var registry = mock(RecruitmentJobRegistryService.class);
+        var goal = new RecruitmentGoalConditions("Java", List.of("Java"), List.of(), null, null, null, null,
+                List.of(), List.of(), List.of(), List.of(), null, Map.of());
+        when(plans.resolve(plugin.descriptor().id(), 1L)).thenReturn(
+                new RecruitmentSearchPlan(List.of(), Map.of(), "", goal));
+        var service = new RecruitmentWorkflowService(new RecruitmentPlatformRegistry(List.of(plugin)),
+                plans, selection, registry, mock(RecruitmentContactHistoryService.class), Runnable::run);
+        when(selection.select(eq(List.of(job)), eq(goal), any(BooleanSupplier.class))).thenAnswer(call -> {
+            var running = service.activeSearch("boss");
+            assertThat(service.stopSearch(running.taskId()).status()).isEqualTo(WorkflowStatus.STOPPING);
+            assertThat(call.<BooleanSupplier>getArgument(2).getAsBoolean()).isTrue();
+            return List.of();
+        });
+
+        var result = service.start("boss", 1L);
+
+        verify(registry).register("boss", List.of(job));
+        assertThat(result.status()).isEqualTo(WorkflowStatus.CANCELLED);
+        assertThat(result.contactConfirmationRequired()).isFalse();
+        assertThat(service.stopSearch(result.taskId())).isEqualTo(result);
+        assertThat(service.activeSearch("boss")).isNull();
         assertThat(plugin.contactCalls).hasValue(0);
     }
 
