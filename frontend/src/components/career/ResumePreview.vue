@@ -10,72 +10,74 @@
       <p>{{ isOptimizing ? `数据粒子汇聚中 · ${store.optimizationProgress}%` : '上传简历或输入目标岗位与年限，AI 将自动生成定制求职版' }}</p>
     </div>
 
-    <!-- Formed Liquid-Glass Optimized Resume Card -->
-    <article
-      v-else
-      ref="cardEl"
-      class="resume-glass-card"
-      tabindex="0"
-      role="button"
-      aria-label="查看并微调 AI 优化后的简历"
-      @click="$emit('inspect')"
-      @keydown.enter.prevent="$emit('inspect')"
-      @keydown.space.prevent="$emit('inspect')"
-    >
-      <!-- Emerald sparkle corner fold matching screenshot -->
-      <span class="corner-ribbon" aria-hidden="true">
-        <i class="mdi mdi-star-four-points" />
-      </span>
-
-      <!-- Flash burst overlay on formation -->
-      <span ref="flashEl" class="burst-flash" aria-hidden="true" />
-
-      <div class="optimized-badge">
-        <span class="badge-dot"><i class="mdi mdi-check" aria-hidden="true" /></span>
-        <span>{{ version.badge }}</span>
-        <span class="score-pill">{{ version.matchScore }}% 匹配</span>
-      </div>
-
-      <header class="doc-title-row">
-        <span class="doc-icon" aria-hidden="true">
-          <i class="mdi mdi-file-document-edit-outline" />
+    <!-- Formed Liquid-Glass Double-Frame Optimized Resume Card (3D Perspective + Floating Sparkles) -->
+    <div v-else class="resume-3d-frame">
+      <span class="sparkle sp-1" aria-hidden="true">✦</span>
+      <span class="sparkle sp-2" aria-hidden="true">✦</span>
+      <article
+        ref="cardEl"
+        class="resume-glass-card"
+        tabindex="0"
+        role="button"
+        aria-label="查看并微调 AI 优化后的简历"
+        @click="$emit('inspect')"
+        @keydown.enter.prevent="$emit('inspect')"
+        @keydown.space.prevent="$emit('inspect')"
+      >
+        <!-- Emerald sparkle corner fold matching screenshot -->
+        <span class="corner-ribbon" aria-hidden="true">
+          <i class="mdi mdi-star-four-points" />
         </span>
-        <div class="doc-title-text">
-          <h3>{{ version.documentTitle }}</h3>
-          <small>{{ version.headline }}</small>
-        </div>
-      </header>
 
-      <div class="resume-skeleton">
-        <div class="profile-row">
-          <span class="avatar-silhouette" aria-hidden="true">
-            <i class="mdi mdi-account" />
+        <!-- Flash burst overlay on formation -->
+        <span ref="flashEl" class="burst-flash" aria-hidden="true" />
+
+        <div class="optimized-badge">
+          <span class="badge-dot"><i class="mdi mdi-check" aria-hidden="true" /></span>
+          <span>{{ version.badge }}</span>
+          <span class="score-pill">{{ version.matchScore }}%</span>
+        </div>
+
+        <header class="doc-title-row">
+          <span class="doc-icon" aria-hidden="true">
+            <i class="mdi mdi-file-document-edit-outline" />
           </span>
-          <div class="profile-meta">
-            <strong>{{ version.candidateName }}</strong>
-            <span>{{ version.yearsLabel }} · {{ version.educationLabel }} · {{ version.cityLabel }}</span>
+          <div class="doc-title-text">
+            <h3>{{ version.documentTitle }}</h3>
+            <small>{{ version.headline }}</small>
+          </div>
+        </header>
+
+        <div class="resume-skeleton">
+          <div class="profile-row">
+            <span class="avatar-silhouette" aria-hidden="true">
+              <i class="mdi mdi-account" />
+            </span>
+            <div class="profile-meta">
+              <strong>{{ version.candidateName }}</strong>
+              <span>{{ version.yearsLabel }} · {{ version.educationLabel }} · {{ version.cityLabel }}</span>
+              <span class="skeleton-bars" aria-hidden="true"><i class="w-80" /><i class="w-55" /></span>
+            </div>
+          </div>
+
+          <ul class="highlight-list">
+            <li v-for="(item, idx) in version.highlights.slice(0, 3)" :key="idx">
+              <span class="bullet" aria-hidden="true" />
+              <span>{{ item }}</span>
+            </li>
+          </ul>
+
+          <div class="skill-chips">
+            <span v-for="skill in version.skills.slice(0, 3)" :key="skill">{{ skill }}</span>
           </div>
         </div>
 
-        <p class="resume-summary">{{ version.summary }}</p>
-
-        <ul class="highlight-list">
-          <li v-for="(item, idx) in version.highlights.slice(0, 3)" :key="idx">
-            <span class="bullet" aria-hidden="true" />
-            <span>{{ item }}</span>
-          </li>
-        </ul>
-
-        <div class="skill-chips">
-          <span v-for="skill in version.skills.slice(0, 4)" :key="skill">{{ skill }}</span>
-        </div>
-      </div>
-
-      <footer class="card-foot">
-        <span>点击查看全文或微调话术</span>
-        <i class="mdi mdi-arrow-top-right" aria-hidden="true" />
-      </footer>
-    </article>
+        <footer class="card-foot">
+          <span>查看详情或微调话术</span>
+          <i class="mdi mdi-arrow-top-right" aria-hidden="true" />
+        </footer>
+      </article>
+    </div>
   </section>
 </template>
 
@@ -206,36 +208,107 @@ watch(
   max-width: 210px;
 }
 
+.resume-3d-frame {
+  position: relative;
+  width: 100%;
+  padding: 10px;
+  border-radius: 32px;
+  border: 1.5px solid rgb(255 255 255 / 78%);
+  background: linear-gradient(145deg, rgb(216 247 233 / 56%) 0%, rgb(255 255 255 / 38%) 55%, rgb(216 247 233 / 64%) 100%);
+  box-shadow:
+    0 28px 60px rgb(0 200 117 / 18%),
+    0 0 48px rgb(0 200 117 / 20%),
+    inset 0 1px 0 rgb(255 255 255 / 92%);
+  transform: rotateY(8.5deg) rotateZ(-0.6deg);
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 280ms ease;
+}
+
+.resume-3d-frame:hover,
+.resume-3d-frame:focus-within {
+  transform: rotateY(2deg) rotateZ(0deg) translateY(-4px);
+  box-shadow:
+    0 34px 66px rgb(0 200 117 / 24%),
+    0 0 54px rgb(0 200 117 / 28%),
+    inset 0 1px 0 rgb(255 255 255 / 96%);
+}
+
+.sparkle {
+  position: absolute;
+  z-index: 4;
+  color: #ffffff;
+  text-shadow: 0 0 12px #00e887, 0 0 22px #ffffff;
+  pointer-events: none;
+  animation: twinkle 2.8s ease-in-out infinite;
+}
+
+.sparkle.sp-1 {
+  top: -10px;
+  left: 34%;
+  font-size: 18px;
+}
+
+.sparkle.sp-2 {
+  top: 22px;
+  right: -8px;
+  font-size: 13px;
+  animation-delay: 1.1s;
+}
+
 .resume-glass-card {
   position: relative;
   width: 100%;
-  min-height: 438px;
+  min-height: 448px;
   padding: 20px 18px 16px;
-  border-radius: 26px;
-  border: 1.5px solid rgb(255 255 255 / 92%);
-  background: linear-gradient(155deg, rgb(255 255 255 / 82%) 0%, rgb(236 251 245 / 74%) 100%);
+  border-radius: 24px;
+  border: 1.5px solid rgb(255 255 255 / 95%);
+  background: linear-gradient(155deg, rgb(255 255 255 / 92%) 0%, rgb(238 251 245 / 86%) 100%);
   backdrop-filter: blur(22px);
   box-shadow:
-    0 24px 48px rgb(16 42 48 / 9%),
-    0 0 38px rgb(0 200 117 / 18%),
-    inset 0 1px 0 rgb(255 255 255 / 95%);
+    0 16px 34px rgb(16 42 48 / 8%),
+    inset 0 1px 0 rgb(255 255 255 / 98%);
   cursor: pointer;
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  transform: rotateY(3.5deg);
-  transition: transform 220ms ease, box-shadow 220ms ease, border-color 220ms ease;
+  gap: 13px;
+  transition: border-color 220ms ease;
 }
 
 .resume-glass-card:hover,
 .resume-glass-card:focus-visible {
-  transform: translateY(-4px) rotateY(0deg);
   border-color: rgb(0 200 117 / 65%);
-  box-shadow:
-    0 28px 54px rgb(16 42 48 / 12%),
-    0 0 42px rgb(0 200 117 / 24%),
-    inset 0 1px 0 rgb(255 255 255 / 95%);
+}
+
+.skeleton-bars {
+  display: flex;
+  gap: 5px;
+  margin-top: 4px;
+}
+
+.skeleton-bars i {
+  display: block;
+  height: 5px;
+  border-radius: 999px;
+  background: rgb(16 42 48 / 12%);
+}
+
+.skeleton-bars .w-80 {
+  width: 68px;
+}
+
+.skeleton-bars .w-55 {
+  width: 42px;
+}
+
+@keyframes twinkle {
+  0%, 100% {
+    opacity: 0.65;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
 }
 
 .corner-ribbon {

@@ -700,13 +700,14 @@ onBeforeUnmount(() => {
   min-height: 0;
 }
 
-/* 4-module spatial proportions: 24 : 22 : 28 : 26 */
+/* 4-module panoramic 3D spatial proportions: 24 : 22 : 28 : 26 */
 .onboarding-grid {
   width: 100%;
   display: grid;
-  grid-template-columns: 24fr 22fr 28fr 26fr;
+  grid-template-columns: 24.5fr 22fr 27.5fr 26fr;
   align-items: center;
-  gap: clamp(12px, 1.5vw, 22px);
+  gap: clamp(10px, 1.3vw, 20px);
+  perspective: 1600px;
 }
 
 /* Progressive visibility: keep idle stage clean and focused on chamber while hinting spatial depth */

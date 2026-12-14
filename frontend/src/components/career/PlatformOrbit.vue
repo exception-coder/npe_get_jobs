@@ -1,19 +1,8 @@
 <template>
   <aside class="orbit-panel" :class="{ compact }" aria-label="AI 助手与招聘平台状态">
     <div class="orbit-card">
-      <!-- Floating AI Assistant Robot Core matching screenshot -->
-      <div class="bot-stage" :class="botMood">
-        <span class="bot-orbit-ring outer" aria-hidden="true" />
-        <span class="bot-orbit-ring inner" aria-hidden="true" />
-        <div class="bot-body" aria-hidden="true">
-          <span class="bot-antenna" />
-          <div class="bot-visor">
-            <span class="eye left" />
-            <span class="eye right" />
-            <span class="smile" />
-          </div>
-        </div>
-      </div>
+      <!-- Real Three.js 3D Porcelain AI Assistant Robot with Swirling Glass Ribbons -->
+      <AiRobotCanvas :mood="botMood" />
 
       <div class="status-head">
         <h3>{{ headline }}</h3>
@@ -66,6 +55,7 @@
 import { computed, ref, watch } from 'vue';
 import type { PlatformStatusItem } from '@/api/careerStream';
 import { useCareerWorkspaceStore } from '@/stores/careerWorkspace';
+import AiRobotCanvas from './AiRobotCanvas.vue';
 
 defineProps<{ compact?: boolean }>();
 
@@ -155,23 +145,35 @@ watch(
   height: 100%;
   display: flex;
   align-items: center;
+  perspective: 1200px;
 }
 
 .orbit-card {
   width: 100%;
-  min-height: 438px;
-  padding: 18px 18px 16px;
+  min-height: 468px;
+  padding: 16px 18px 18px;
   border-radius: 28px;
-  border: 1.5px solid rgb(255 255 255 / 90%);
-  background: linear-gradient(170deg, rgb(255 255 255 / 80%) 0%, rgb(240 248 248 / 70%) 100%);
-  backdrop-filter: blur(22px);
+  border: 1.5px solid rgb(255 255 255 / 92%);
+  background: linear-gradient(168deg, rgb(255 255 255 / 84%) 0%, rgb(238 248 247 / 72%) 100%);
+  backdrop-filter: blur(24px);
   box-shadow:
-    0 24px 48px rgb(16 42 48 / 9%),
-    inset 0 1px 0 rgb(255 255 255 / 96%);
+    0 28px 54px rgb(16 42 48 / 10%),
+    0 0 36px rgb(0 200 117 / 10%),
+    inset 0 1.5px 0 rgb(255 255 255 / 98%);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   gap: 12px;
+  transform: rotateY(-7deg);
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 280ms ease;
+}
+
+.orbit-card:hover {
+  transform: rotateY(-2deg) translateY(-3px);
+  box-shadow:
+    0 32px 60px rgb(16 42 48 / 12%),
+    0 0 42px rgb(0 200 117 / 16%),
+    inset 0 1.5px 0 rgb(255 255 255 / 98%);
 }
 
 .bot-stage {
@@ -301,30 +303,33 @@ watch(
 .progress-track {
   position: relative;
   flex: 1;
-  height: 10px;
+  height: 12px;
   border-radius: 999px;
-  background: rgb(220 232 232 / 90%);
+  background: linear-gradient(180deg, #dbe8e8 0%, #eaf3f3 100%);
   overflow: hidden;
-  box-shadow: inset 0 1px 2px rgb(16 42 48 / 8%);
+  box-shadow: inset 0 1.5px 3px rgb(16 42 48 / 12%);
 }
 
 .progress-fill {
   position: relative;
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #15db86 0%, #00a862 100%);
+  background: linear-gradient(90deg, #19e68e 0%, #00b86b 65%, #009c5a 100%);
   transition: width 420ms cubic-bezier(0.22, 1, 0.36, 1);
-  box-shadow: 0 0 12px rgb(0 200 117 / 42%);
+  box-shadow:
+    0 0 14px rgb(0 200 117 / 52%),
+    inset 0 2px 3px rgb(255 255 255 / 45%);
 }
 
 .progress-orb {
   position: absolute;
   top: 50%;
   right: 2px;
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
-  background: #ffffff;
+  background: radial-gradient(circle, #ffffff 30%, #9dffda 100%);
+  box-shadow: 0 0 10px #ffffff;
   transform: translateY(-50%);
 }
 

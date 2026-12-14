@@ -1,30 +1,24 @@
 <template>
   <div class="spatial-stage" aria-hidden="true">
+    <!-- Studio Silver-White Architectural Space -->
     <div class="spatial-backdrop">
-      <div class="arc arc-left" />
-      <div class="arc arc-right" />
+      <div class="studio-arch arch-1" />
+      <div class="studio-arch arch-2" />
+      <div class="studio-arch arch-3" />
+
       <div class="ambient-glow glow-chamber" :class="{ intense: isScanning }" />
       <div class="ambient-glow glow-center" :class="{ intense: isReadyOrRunning }" />
-      <!-- Luminous emerald wave ribbon connecting chamber to center cards -->
-      <svg class="energy-ribbon-svg" :class="{ active: isScanning || isReadyOrRunning }" viewBox="0 0 1440 520" fill="none" preserveAspectRatio="none">
-        <defs>
-          <linearGradient id="ribbon-flow" x1="12%" y1="50%" x2="88%" y2="50%">
-            <stop offset="0%" stop-color="#00C875" stop-opacity="0" />
-            <stop offset="22%" stop-color="#00D980" stop-opacity="0.62" />
-            <stop offset="50%" stop-color="#6AF5BC" stop-opacity="0.52" />
-            <stop offset="78%" stop-color="#00C875" stop-opacity="0.34" />
-            <stop offset="100%" stop-color="#00C875" stop-opacity="0" />
-          </linearGradient>
-        </defs>
-        <path class="ribbon-strand s1" d="M180 285 C 360 175, 510 380, 740 250 C 960 130, 1100 320, 1280 240" stroke="url(#ribbon-flow)" stroke-width="3.5" />
-        <path class="ribbon-strand s2" d="M190 255 C 380 365, 530 165, 760 275 C 980 375, 1120 190, 1270 268" stroke="url(#ribbon-flow)" stroke-width="2.2" />
-        <path class="ribbon-strand s3" d="M210 270 C 410 230, 560 325, 750 260 C 940 200, 1080 285, 1260 254" stroke="url(#ribbon-flow)" stroke-width="1.4" />
-      </svg>
+      <div class="ambient-glow glow-orbit" :class="{ intense: isReadyOrRunning }" />
+
+      <!-- Glossy Reflective Pedestal Floor Plane -->
       <div class="floor-plane">
+        <div class="floor-sheen" />
         <div class="floor-ring floor-ring-outer" />
         <div class="floor-ring floor-ring-inner" />
       </div>
     </div>
+
+    <!-- Real Three.js Volumetric Silk Ribbon + Star Sparkles + Shockwaves -->
     <div ref="canvasHost" class="webgl-layer" />
   </div>
 </template>
@@ -41,6 +35,13 @@ let engine: SpatialVisualEngine | null = null;
 const isScanning = computed(() => ['absorbing', 'parsing', 'optimizing'].includes(store.phase));
 const isReadyOrRunning = computed(() => ['ready', 'launching', 'delivering', 'completed'].includes(store.phase));
 
+function onPointerMove(event: PointerEvent) {
+  if (!engine || store.reducedMotion) return;
+  const nx = (event.clientX / Math.max(window.innerWidth, 1) - 0.5) * 2;
+  const ny = (event.clientY / Math.max(window.innerHeight, 1) - 0.5) * 2;
+  engine.setPointer(nx, ny);
+}
+
 onMounted(() => {
   if (!canvasHost.value) return;
   engine = new SpatialVisualEngine(canvasHost.value, {
@@ -49,6 +50,7 @@ onMounted(() => {
     tier: store.performanceTier,
     reducedMotion: store.reducedMotion,
   });
+  window.addEventListener('pointermove', onPointerMove, { passive: true });
 });
 
 watch(
@@ -66,6 +68,7 @@ watch(
 );
 
 onBeforeUnmount(() => {
+  window.removeEventListener('pointermove', onPointerMove);
   engine?.dispose();
   engine = null;
 });
@@ -79,9 +82,10 @@ onBeforeUnmount(() => {
   overflow: hidden;
   pointer-events: none;
   background:
-    radial-gradient(circle at 22% 44%, rgb(216 247 233 / 72%) 0%, rgb(243 247 248 / 0%) 42%),
-    radial-gradient(circle at 78% 34%, rgb(216 247 233 / 52%) 0%, rgb(243 247 248 / 0%) 38%),
-    linear-gradient(180deg, #f3f7f8 0%, #e7f0f1 56%, #dce8e8 100%);
+    radial-gradient(ellipse 42% 48% at 17% 48%, rgb(210 247 231 / 78%) 0%, rgb(243 247 248 / 0%) 72%),
+    radial-gradient(ellipse 46% 44% at 50% 46%, rgb(216 247 233 / 64%) 0%, rgb(243 247 248 / 0%) 70%),
+    radial-gradient(ellipse 36% 42% at 84% 38%, rgb(216 247 233 / 48%) 0%, rgb(243 247 248 / 0%) 68%),
+    linear-gradient(180deg, #f3f7f8 0%, #eaf1f3 48%, #dce8e8 100%);
 }
 
 .spatial-backdrop {
@@ -89,44 +93,51 @@ onBeforeUnmount(() => {
   inset: 0;
 }
 
-.arc {
+.studio-arch {
   position: absolute;
   border-radius: 50%;
-  border: 1px solid rgb(255 255 255 / 72%);
-  background: radial-gradient(circle at 50% 0%, rgb(255 255 255 / 55%), rgb(255 255 255 / 0%) 70%);
-  filter: blur(0.5px);
+  border: 1.5px solid rgb(255 255 255 / 76%);
+  background: linear-gradient(145deg, rgb(255 255 255 / 58%) 0%, rgb(255 255 255 / 0%) 56%);
 }
 
-.arc-left {
-  top: -22%;
-  left: -14%;
+.arch-1 {
+  top: -32%;
+  left: -12%;
+  width: 66vw;
+  height: 66vw;
+  opacity: 0.72;
+}
+
+.arch-2 {
+  top: -28%;
+  left: 16%;
   width: 68vw;
   height: 68vw;
-  opacity: 0.62;
+  opacity: 0.56;
 }
 
-.arc-right {
-  top: -18%;
+.arch-3 {
+  top: -22%;
   right: -18%;
-  width: 64vw;
-  height: 64vw;
-  opacity: 0.56;
+  width: 62vw;
+  height: 62vw;
+  opacity: 0.62;
 }
 
 .ambient-glow {
   position: absolute;
   border-radius: 50%;
-  filter: blur(56px);
+  filter: blur(62px);
   transition: opacity 480ms ease, transform 480ms ease;
 }
 
 .glow-chamber {
-  top: 26%;
-  left: 6%;
-  width: 340px;
-  height: 340px;
-  background: radial-gradient(circle, rgb(0 200 117 / 24%) 0%, rgb(216 247 233 / 0%) 72%);
-  opacity: 0.72;
+  top: 22%;
+  left: 4%;
+  width: 380px;
+  height: 400px;
+  background: radial-gradient(circle, rgb(0 200 117 / 32%) 0%, rgb(216 247 233 / 0%) 72%);
+  opacity: 0.78;
 }
 
 .glow-chamber.intense {
@@ -136,83 +147,70 @@ onBeforeUnmount(() => {
 
 .glow-center {
   top: 22%;
-  left: 44%;
-  width: 480px;
-  height: 420px;
-  background: radial-gradient(circle, rgb(0 200 117 / 18%) 0%, rgb(216 247 233 / 0%) 70%);
-  opacity: 0.5;
+  left: 36%;
+  width: 560px;
+  height: 440px;
+  background: radial-gradient(circle, rgb(0 200 117 / 24%) 0%, rgb(216 247 233 / 0%) 70%);
+  opacity: 0.62;
 }
 
 .glow-center.intense {
-  opacity: 0.92;
-  transform: scale(1.08);
+  opacity: 0.96;
+  transform: scale(1.06);
 }
 
-.energy-ribbon-svg {
-  position: absolute;
-  top: 50%;
-  left: 0;
-  width: 100%;
-  height: 520px;
-  transform: translateY(-54%);
-  opacity: 0.45;
-  transition: opacity 420ms ease;
+.glow-orbit {
+  top: 18%;
+  right: 4%;
+  width: 360px;
+  height: 360px;
+  background: radial-gradient(circle, rgb(0 200 117 / 18%) 0%, rgb(216 247 233 / 0%) 72%);
+  opacity: 0.55;
 }
 
-.energy-ribbon-svg.active {
-  opacity: 0.92;
-}
-
-.ribbon-strand {
-  stroke-dasharray: 18 10;
-  animation: ribbon-drift 12s linear infinite;
-}
-
-.ribbon-strand.s2 {
-  stroke-dasharray: 10 12;
-  animation-duration: 16s;
-  animation-direction: reverse;
-}
-
-.ribbon-strand.s3 {
-  stroke-dasharray: 4 10;
-  animation-duration: 9s;
-}
-
-@keyframes ribbon-drift {
-  to {
-    stroke-dashoffset: -280;
-  }
+.glow-orbit.intense {
+  opacity: 0.88;
 }
 
 .floor-plane {
   position: absolute;
-  right: -8%;
-  bottom: -110px;
-  left: -8%;
-  height: 280px;
-  background: linear-gradient(180deg, rgb(255 255 255 / 0%) 0%, rgb(255 255 255 / 55%) 38%, rgb(220 232 232 / 78%) 100%);
+  right: -10%;
+  bottom: -95px;
+  left: -10%;
+  height: 300px;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0%) 0%, rgb(255 255 255 / 66%) 34%, rgb(214 229 231 / 88%) 100%);
+}
+
+.floor-sheen {
+  position: absolute;
+  top: 52px;
+  left: 50%;
+  width: min(1320px, 96vw);
+  height: 150px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgb(255 255 255 / 88%) 0%, rgb(216 247 233 / 36%) 48%, transparent 74%);
 }
 
 .floor-ring {
   position: absolute;
   left: 50%;
-  bottom: 92px;
   transform: translateX(-50%);
   border-radius: 50%;
-  border: 1.5px solid rgb(255 255 255 / 88%);
-  box-shadow: 0 0 28px rgb(0 200 117 / 14%), inset 0 0 22px rgb(255 255 255 / 72%);
+  border: 1.5px solid rgb(255 255 255 / 92%);
+  box-shadow: 0 0 32px rgb(0 200 117 / 16%), inset 0 0 24px rgb(255 255 255 / 78%);
 }
 
 .floor-ring-outer {
-  width: min(1160px, 92vw);
-  height: 120px;
+  bottom: 72px;
+  width: min(1240px, 94vw);
+  height: 138px;
 }
 
 .floor-ring-inner {
-  width: min(820px, 70vw);
-  height: 76px;
-  bottom: 112px;
+  bottom: 94px;
+  width: min(860px, 72vw);
+  height: 86px;
   border-color: rgb(216 247 233 / 95%);
 }
 

@@ -187,16 +187,16 @@ watch(
 
 .glass-shell {
   width: 100%;
-  min-height: 438px;
-  padding: 20px 20px 18px;
+  min-height: 468px;
+  padding: 22px 20px 20px;
   border-radius: 28px;
-  border: 1.5px solid rgb(255 255 255 / 90%);
-  background: linear-gradient(160deg, rgb(255 255 255 / 76%) 0%, rgb(239 249 246 / 66%) 100%);
-  backdrop-filter: blur(22px);
+  border: 1.5px solid rgb(255 255 255 / 92%);
+  background: linear-gradient(160deg, rgb(255 255 255 / 80%) 0%, rgb(239 249 246 / 68%) 100%);
+  backdrop-filter: blur(24px);
   box-shadow:
-    0 22px 46px rgb(16 42 48 / 8%),
-    0 0 36px rgb(0 200 117 / 12%),
-    inset 0 1px 0 rgb(255 255 255 / 95%);
+    0 26px 52px rgb(16 42 48 / 9%),
+    0 0 44px rgb(0 200 117 / 14%),
+    inset 0 1.5px 0 rgb(255 255 255 / 98%);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -489,23 +489,25 @@ watch(
 .start-cta {
   position: relative;
   width: 100%;
-  height: 52px;
+  height: 56px;
   border: 0;
   border-radius: 999px;
-  background: linear-gradient(135deg, #09cf7c 0%, #009c5a 55%, #007d47 100%);
+  background: linear-gradient(180deg, #16df89 0%, #00b367 48%, #00824b 100%);
   color: #ffffff;
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
+  font-size: 17px;
+  font-weight: 750;
+  letter-spacing: 0.03em;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 9px;
+  gap: 10px;
   cursor: pointer;
   overflow: hidden;
   box-shadow:
-    0 14px 30px rgb(0 140 80 / 32%),
-    0 0 0 1px rgb(255 255 255 / 26%) inset;
+    0 16px 34px rgb(0 168 98 / 42%),
+    0 4px 12px rgb(0 200 117 / 32%),
+    inset 0 2px 2px rgb(255 255 255 / 42%),
+    inset 0 -3px 6px rgb(0 78 44 / 32%);
   transition: transform 180ms ease, box-shadow 180ms ease, opacity 180ms ease;
 }
 

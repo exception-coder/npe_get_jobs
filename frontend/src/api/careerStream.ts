@@ -152,7 +152,9 @@ function inferProfileAndTracks(payload: IntakePayload): {
   const text = `${payload.targetRole ?? ''} ${payload.rawText ?? ''} ${payload.fileName}`.trim();
   const normalized = text.toLowerCase();
   const years = payload.yearsExperience?.trim() || (
-    /([5-9]|10)\s*年/.test(text) ? '5年以上' : /[3-4]\s*年/.test(text) ? '3–8年' : '3–8年'
+    /3\s*[-–~到]\s*8\s*年/.test(text) ? '3–8年' :
+    /([5-9]|10)\s*年以上/.test(text) ? '5年以上' :
+    /[1-3]\s*年/.test(text) ? '1–3年' : '3–8年'
   );
   const city = payload.city?.trim() || (
     text.includes('上海') ? '上海' :
