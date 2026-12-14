@@ -1,11 +1,12 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router';
 import { featureRoutes } from '@/app/featureRegistry';
+import CareerWorkspace from '@/views/CareerWorkspace.vue';
 
 const routes: RouteRecordRaw[] = [
   {
     path: '/',
     name: 'nextme-home',
-    component: () => import('@/views/CareerWorkspace.vue'),
+    component: CareerWorkspace,
     meta: {
       immersive: true,
       public: true,

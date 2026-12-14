@@ -1,8 +1,8 @@
 <template>
   <v-app>
     <GlobalSnackbar />
-    <router-view v-if="isImmersive" />
-    <AppShell v-else />
+    <AppShell v-if="useSecondaryShell" />
+    <router-view v-else />
   </v-app>
 </template>
 
@@ -13,5 +13,6 @@ import AppShell from '@/app/AppShell.vue';
 import GlobalSnackbar from '@/components/GlobalSnackbar.vue';
 
 const route = useRoute();
-const isImmersive = computed(() => Boolean(route.meta.immersive));
+// Default to the immersive NextMe AI space so the legacy sidebar NEVER flashes on refresh.
+const useSecondaryShell = computed(() => route.matched.length > 0 && route.meta.immersive !== true);
 </script>

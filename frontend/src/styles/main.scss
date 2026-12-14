@@ -1,22 +1,22 @@
 :root {
-  --canvas: #f7f5f0;
-  --nav-surface: #f1eee8;
-  --surface: #fffefa;
-  --surface-subtle: #ece8e0;
-  --selection: #e6dfd3;
-  --ink-strong: #26231f;
-  --ink: #423d37;
-  --ink-muted: #6f675e;
-  --ink-faint: #91877c;
-  --line: #ddd7ce;
-  --line-strong: #c8beb2;
-  --accent: #8a5d36;
-  --success: #557653;
-  --warning: #a7772d;
-  --warning-line: #d8bc8f;
-  --danger: #9a4f47;
-  --danger-line: #d3aaa5;
-  --font-display: Georgia, 'Noto Serif SC', 'Songti SC', serif;
+  --canvas: #f3f7f8;
+  --nav-surface: #eaf2f3;
+  --surface: #ffffff;
+  --surface-subtle: #e5eff0;
+  --selection: #d8f7e9;
+  --ink-strong: #102a30;
+  --ink: #27444a;
+  --ink-muted: #536f74;
+  --ink-faint: #789398;
+  --line: #d4e3e4;
+  --line-strong: #b9cfd1;
+  --accent: #008c50;
+  --success: #00c875;
+  --warning: #c88a2b;
+  --warning-line: #e4c99a;
+  --danger: #c7473e;
+  --danger-line: #e3aaa5;
+  --font-display: Inter, 'PingFang SC', 'Microsoft YaHei', sans-serif;
   --font-body: Inter, 'PingFang SC', 'Microsoft YaHei', sans-serif;
   --font-mono: 'SFMono-Regular', Consolas, monospace;
   --space-4: 16px;
@@ -24,9 +24,9 @@
   --space-6: 24px;
   --space-7: 32px;
   --space-8: 48px;
-  --radius-control: 8px;
-  --radius-panel: 12px;
-  --shadow-elevated: 0 18px 55px rgb(55 45 36 / 16%);
+  --radius-control: 10px;
+  --radius-panel: 18px;
+  --shadow-elevated: 0 18px 55px rgb(16 42 48 / 12%);
   --motion-fast: 140ms ease;
   --motion-normal: 190ms ease;
   color: var(--ink);
@@ -36,10 +36,11 @@
 }
 
 * { box-sizing: border-box; }
-html { background: var(--canvas); overflow-y: auto !important; }
-body { min-width: 320px; min-height: 100vh; margin: 0; background: var(--canvas); }
+html { background: linear-gradient(180deg, #f3f7f8 0%, #eaf1f3 50%, #dce8e8 100%); overflow-y: auto !important; }
+body { min-width: 320px; min-height: 100vh; margin: 0; background: transparent; color: var(--ink); }
+.v-application { background: transparent !important; }
 button, input, select, textarea { font: inherit; }
-button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 76%, white); outline-offset: 2px; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid color-mix(in srgb, var(--success) 76%, white); outline-offset: 2px; }
 #app { min-height: 100vh; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 
