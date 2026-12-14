@@ -1,9 +1,10 @@
 <template>
   <section class="resume-preview-zone" aria-label="AI 优化后的简历">
-    <!-- Unified Double-Glass 3D Frame (always full height & rich visual craft across idle / parsing / ready) -->
-    <div class="resume-3d-frame" :class="{ scanning: isOptimizing, sample: isSamplePreview }">
+    <!-- Unified Double-Glass 3D Frame (with interactive specular tilt & luminous rim) -->
+    <div ref="frameEl" class="resume-3d-frame" :class="{ scanning: isOptimizing, sample: isSamplePreview }">
       <span class="sparkle sp-1" aria-hidden="true">✦</span>
       <span class="sparkle sp-2" aria-hidden="true">✦</span>
+      <span class="sparkle sp-3" aria-hidden="true">✧</span>
 
       <article
         ref="cardEl"
@@ -15,6 +16,8 @@
         @keydown.enter.prevent="onCardClick"
         @keydown.space.prevent="onCardClick"
       >
+        <!-- Pointer-tracked liquid-glass specular glare -->
+        <span class="glass-glare" aria-hidden="true" />
         <!-- Emerald sparkle corner fold matching reference -->
         <span class="corner-ribbon" aria-hidden="true">
           <i class="mdi mdi-star-four-points" />
@@ -31,7 +34,20 @@
             <i :class="isOptimizing ? 'mdi mdi-loading mdi-spin' : 'mdi mdi-check'" aria-hidden="true" />
           </span>
           <span>{{ badgeTitle }}</span>
-          <span class="score-pill">{{ displayVersion.matchScore }}%</span>
+          <span class="match-ring" :aria-label="`匹配度 ${displayVersion.matchScore}%`">
+            <svg viewBox="0 0 28 28" aria-hidden="true">
+              <circle class="ring-bg" cx="14" cy="14" r="11" />
+              <circle
+                class="ring-val"
+                cx="14"
+                cy="14"
+                r="11"
+                :stroke-dasharray="69.1"
+                :stroke-dashoffset="69.1 * (1 - displayVersion.matchScore / 100)"
+              />
+            </svg>
+            <b>{{ displayVersion.matchScore }}</b>
+          </span>
         </div>
 
         <header class="doc-title-row">
@@ -104,13 +120,22 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import gsap from 'gsap';
 import type { TailoredResumeVersion } from '@/api/careerStream';
+import { useSpatialTilt } from '@/effects/useSpatialTilt';
 import { useCareerWorkspaceStore } from '@/stores/careerWorkspace';
 
 const emit = defineEmits<{ inspect: [] }>();
 
 const store = useCareerWorkspaceStore();
+const frameEl = ref<HTMLElement | null>(null);
 const cardEl = ref<HTMLElement | null>(null);
 const flashEl = ref<HTMLElement | null>(null);
+
+useSpatialTilt(frameEl, {
+  baseRotateY: 8.5,
+  baseRotateZ: -0.5,
+  maxTilt: 6,
+  disabled: () => store.reducedMotion,
+});
 
 const PREVIEW_RESUME: TailoredResumeVersion = {
   careerId: 'preview-fde',
@@ -210,14 +235,74 @@ watch(
   width: 100%;
   padding: 10px;
   border-radius: 32px;
-  border: 1.5px solid rgb(255 255 255 / 86%);
-  background: linear-gradient(145deg, rgb(206 248 228 / 62%) 0%, rgb(255 255 255 / 44%) 55%, rgb(206 248 228 / 68%) 100%);
+  border: 1.5px solid rgb(255 255 255 / 88%);
+  background: linear-gradient(145deg, rgb(206 248 228 / 66%) 0%, rgb(255 255 255 / 46%) 55%, rgb(206 248 228 / 72%) 100%);
   box-shadow:
-    0 30px 64px rgb(0 180 105 / 18%),
-    0 0 52px rgb(0 200 117 / 22%),
-    inset 0 1.5px 0 rgb(255 255 255 / 95%);
+    0 32px 68px rgb(0 180 105 / 20%),
+    0 0 56px rgb(0 200 117 / 24%),
+    inset 0 1.5px 0 rgb(255 255 255 / 98%);
   transform: rotateY(8.5deg) rotateZ(-0.5deg);
-  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 280ms ease;
+  transform-style: preserve-3d;
+  will-change: transform;
+  transition: box-shadow 280ms ease;
+}
+
+.glass-glare {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 3;
+  opacity: var(--glare-opacity, 0);
+  background: radial-gradient(
+    320px circle at var(--glare-x, 50%) var(--glare-y, 20%),
+    rgb(255 255 255 / 62%) 0%,
+    rgb(216 247 233 / 24%) 35%,
+    transparent 70%
+  );
+  transition: opacity 260ms ease;
+}
+
+.sparkle.sp-3 {
+  bottom: 18px;
+  left: -10px;
+  font-size: 14px;
+  animation-delay: 1.9s;
+}
+
+.match-ring {
+  position: relative;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+}
+
+.match-ring svg {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+}
+
+.match-ring circle {
+  fill: none;
+  stroke-width: 2.6;
+}
+
+.match-ring .ring-bg {
+  stroke: rgb(0 200 117 / 20%);
+}
+
+.match-ring .ring-val {
+  stroke: #00b86b;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.match-ring b {
+  color: #007d48;
+  font-size: 9px;
+  font-weight: 800;
 }
 
 .resume-3d-frame.scanning {

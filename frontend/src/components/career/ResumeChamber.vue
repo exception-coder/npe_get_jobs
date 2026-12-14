@@ -215,11 +215,21 @@ let docGroup: THREE.Group | null = null;
 let docFrontMat: THREE.MeshBasicMaterial | null = null;
 let docTexture: THREE.CanvasTexture | null = null;
 let scanRing: THREE.Mesh | null = null;
+let gyroRingA: THREE.Mesh | null = null;
+let gyroRingB: THREE.Mesh | null = null;
 let innerParticles: THREE.Points | null = null;
 let topHaloGroup: THREE.Group | null = null;
 let bottomHaloGroup: THREE.Group | null = null;
 let coneUniforms: { uIntensity: THREE.IUniform<number>; uTime: THREE.IUniform<number> } | null = null;
 let glassUniforms: { uEnergy: THREE.IUniform<number>; uHover: THREE.IUniform<number> } | null = null;
+let pointerX = 0;
+let pointerY = 0;
+
+function onChamberPointer(e: PointerEvent) {
+  if (store.reducedMotion) return;
+  pointerX = (e.clientX / Math.max(window.innerWidth, 1) - 0.5) * 2;
+  pointerY = (e.clientY / Math.max(window.innerHeight, 1) - 0.5) * 2;
+}
 
 const clock = new THREE.Clock();
 
@@ -507,6 +517,18 @@ function initChamber3D() {
     bottomCap.position.y = -1.96;
     scene.add(bottomCap);
 
+    // Precision glowing emerald accent seams milled into top & bottom titanium collars
+    const seamMat = new THREE.MeshBasicMaterial({ color: '#2effa4', transparent: true, opacity: 0.72 });
+    const topSeam = new THREE.Mesh(new THREE.TorusGeometry(1.44, 0.018, 12, 64), seamMat);
+    topSeam.rotation.x = Math.PI / 2;
+    topSeam.position.y = 1.92;
+    scene.add(topSeam);
+
+    const bottomSeam = new THREE.Mesh(new THREE.TorusGeometry(1.46, 0.018, 12, 64), seamMat);
+    bottomSeam.rotation.x = Math.PI / 2;
+    bottomSeam.position.y = -1.90;
+    scene.add(bottomSeam);
+
     // Recessed Dark-Emerald Plasma Emitter Halos
     topHaloGroup = createPlasmaHalo();
     topHaloGroup.position.y = 1.78;
@@ -568,9 +590,9 @@ function initChamber3D() {
 
     scene.add(docGroup);
 
-    // Animated Emerald Laser Scan Ring
+    // Animated Emerald Laser Scan Ring + Dual Holographic Data Gyro Rings
     scanRing = new THREE.Mesh(
-      new THREE.TorusGeometry(1.18, 0.03, 12, 64),
+      new THREE.TorusGeometry(1.18, 0.032, 14, 64),
       new THREE.MeshBasicMaterial({
         color: new THREE.Color('#4EFFB2'),
         transparent: true,
@@ -579,6 +601,30 @@ function initChamber3D() {
     );
     scanRing.rotation.x = Math.PI / 2;
     scene.add(scanRing);
+
+    gyroRingA = new THREE.Mesh(
+      new THREE.TorusGeometry(1.06, 0.012, 10, 72),
+      new THREE.MeshBasicMaterial({
+        color: new THREE.Color('#74ffca'),
+        transparent: true,
+        opacity: 0.48,
+      }),
+    );
+    gyroRingA.position.y = 0.16;
+    gyroRingA.rotation.set(1.12, 0.35, 0.2);
+    scene.add(gyroRingA);
+
+    gyroRingB = new THREE.Mesh(
+      new THREE.TorusGeometry(0.92, 0.010, 10, 72),
+      new THREE.MeshBasicMaterial({
+        color: new THREE.Color('#ffffff'),
+        transparent: true,
+        opacity: 0.36,
+      }),
+    );
+    gyroRingB.position.y = 0.16;
+    gyroRingB.rotation.set(-0.98, -0.45, 0.3);
+    scene.add(gyroRingB);
 
     // Rising Data Decomposition Particles inside Cylinder
     const pCount = store.performanceTier === 'high' ? 120 : store.performanceTier === 'medium' ? 60 : 24;
@@ -666,8 +712,27 @@ function animateChamber() {
     docGroup.visible = store.inputMode !== 'quick' || store.phase !== 'idle';
     if (!reduced) {
       docGroup.position.y = 0.2 + Math.sin(t * (scanning ? 3.2 : 1.55)) * (scanning ? 0.13 : 0.075);
-      docGroup.rotation.y = scanning ? 0.34 + t * 1.45 : 0.34 + Math.sin(t * 0.85) * 0.16;
+      docGroup.rotation.y = scanning ? 0.34 + t * 1.45 : 0.34 + Math.sin(t * 0.85) * 0.16 + pointerX * 0.14;
+      docGroup.rotation.x = 0.06 - pointerY * 0.08;
     }
+  }
+
+  if (gyroRingA && gyroRingB && !reduced) {
+    const spin = scanning ? 2.2 : 0.45;
+    gyroRingA.rotation.z += delta * spin;
+    gyroRingA.rotation.x = 1.12 + Math.sin(t * 0.9) * 0.18;
+    gyroRingB.rotation.z -= delta * (spin * 1.25);
+    gyroRingB.rotation.y += delta * (spin * 0.6);
+    (gyroRingA.material as THREE.MeshBasicMaterial).opacity = scanning ? 0.82 : 0.42;
+    (gyroRingB.material as THREE.MeshBasicMaterial).opacity = scanning ? 0.68 : 0.32;
+  }
+
+  if (!reduced && camera) {
+    const targetCamX = pointerX * 0.26;
+    const targetCamY = 0.62 - pointerY * 0.18;
+    camera.position.x += (targetCamX - camera.position.x) * Math.min(1, delta * 3.5);
+    camera.position.y += (targetCamY - camera.position.y) * Math.min(1, delta * 3.5);
+    camera.lookAt(0, -0.04, 0);
   }
 
   if (scanRing) {
@@ -728,9 +793,11 @@ watch(
 
 onMounted(() => {
   initChamber3D();
+  window.addEventListener('pointermove', onChamberPointer, { passive: true });
 });
 
 onBeforeUnmount(() => {
+  window.removeEventListener('pointermove', onChamberPointer);
   if (rafId !== null) window.cancelAnimationFrame(rafId);
   resizeObserver?.disconnect();
   docTexture?.dispose();

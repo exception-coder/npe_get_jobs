@@ -110,8 +110,19 @@ function handleStepClick(idx: number) {
 }
 
 .track-connector.filled {
-  background: linear-gradient(90deg, #00c875, #009c5a);
-  box-shadow: 0 0 8px rgb(0 200 117 / 42%);
+  background: linear-gradient(90deg, #00c875, #63ffbe, #009c5a);
+  background-size: 200% 100%;
+  box-shadow: 0 0 10px rgb(0 200 117 / 52%);
+  animation: rail-pulse 2.4s linear infinite;
+}
+
+@keyframes rail-pulse {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
 }
 
 .step-button {

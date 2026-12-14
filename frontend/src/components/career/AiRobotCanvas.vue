@@ -97,6 +97,14 @@ function drawVisorFace(mood: string, blink: boolean) {
   ctx.arc(w * 0.5, h * 0.58, 22, Math.PI * 0.16, Math.PI * 0.84);
   ctx.stroke();
 
+  // Subtle glowing mint-emerald cheek blushes for extra warmth & charm
+  ctx.shadowBlur = 10;
+  ctx.fillStyle = 'rgba(0, 232, 135, 0.36)';
+  ctx.beginPath();
+  ctx.ellipse(w * 0.22, h * 0.65, 13, 7, 0, 0, Math.PI * 2);
+  ctx.ellipse(w * 0.78, h * 0.65, 13, 7, 0, 0, Math.PI * 2);
+  ctx.fill();
+
   visorTexture.needsUpdate = true;
 }
 
@@ -236,10 +244,11 @@ function initRobot3D() {
     visorMesh.position.set(0, 0.02, 0.47);
     robotRoot.add(visorMesh);
 
-    // 3D Swirling Translucent Emerald Energy Ribbons orbiting around the AI robot
+    // 3D Swirling Translucent Emerald & Pearl Glass Energy Ribbons orbiting around the AI robot
     ribbonGroup = new THREE.Group();
-    ribbonGroup.add(createSwirlRibbon(1.18, 0.48, 0.25, '#00dc80'));
-    ribbonGroup.add(createSwirlRibbon(1.04, -0.52, -0.35, '#86fbd0'));
+    ribbonGroup.add(createSwirlRibbon(1.22, 0.48, 0.25, '#00dc80'));
+    ribbonGroup.add(createSwirlRibbon(1.06, -0.52, -0.35, '#86fbd0'));
+    ribbonGroup.add(createSwirlRibbon(1.32, 0.12, -0.85, '#e8fff5'));
     scene.add(ribbonGroup);
 
     webglReady.value = true;

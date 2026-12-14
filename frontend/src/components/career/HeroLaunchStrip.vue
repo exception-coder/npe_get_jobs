@@ -210,19 +210,40 @@ function applyPreset(preset: (typeof presets)[number]) {
 }
 
 .command-capsule {
+  position: relative;
+  overflow: hidden;
   width: min(920px, 100%);
   padding: 7px 8px 7px 16px;
   border-radius: 999px;
-  border: 1.5px solid rgb(255 255 255 / 95%);
-  background: linear-gradient(180deg, rgb(255 255 255 / 88%) 0%, rgb(243 250 248 / 82%) 100%);
-  backdrop-filter: blur(24px) saturate(1.3);
+  border: 1.5px solid rgb(255 255 255 / 96%);
+  background: linear-gradient(180deg, rgb(255 255 255 / 90%) 0%, rgb(241 250 247 / 84%) 100%);
+  backdrop-filter: blur(26px) saturate(1.35);
   box-shadow:
-    0 20px 44px rgb(16 42 48 / 9%),
-    0 0 32px rgb(0 200 117 / 12%),
+    0 22px 48px rgb(16 42 48 / 10%),
+    0 0 38px rgb(0 200 117 / 15%),
     inset 0 1.5px 0 rgb(255 255 255 / 100%);
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.command-capsule::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(108deg, transparent 28%, rgb(255 255 255 / 55%) 50%, transparent 72%);
+  transform: translateX(-140%);
+  animation: capsule-sheen 6.5s ease-in-out infinite;
+}
+
+@keyframes capsule-sheen {
+  0%, 68% {
+    transform: translateX(-140%);
+  }
+  92%, 100% {
+    transform: translateX(140%);
+  }
 }
 
 .capsule-field {

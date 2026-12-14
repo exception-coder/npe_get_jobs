@@ -1,6 +1,7 @@
 <template>
   <section class="recommendations-panel" aria-label="推荐岗位">
-    <div class="glass-shell">
+    <div ref="shellEl" class="glass-shell">
+      <span class="glass-glare" aria-hidden="true" />
       <header class="panel-header">
         <div class="title-group">
           <span class="target-icon" aria-hidden="true"><i class="mdi mdi-bullseye-arrow" /></span>
@@ -42,6 +43,9 @@
             <span><i class="mdi mdi-clock-outline" aria-hidden="true" />{{ item.experience }}</span>
             <span class="sep" aria-hidden="true">|</span>
             <span><i class="mdi mdi-map-marker-outline" aria-hidden="true" />{{ item.city }}</span>
+          </div>
+          <div class="match-bar-track" aria-hidden="true">
+            <span class="match-bar-fill" :style="{ width: `${item.matchScore}%` }" />
           </div>
         </button>
       </div>
@@ -108,12 +112,20 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import gsap from 'gsap';
 import type { RecommendedCareer } from '@/api/careerStream';
+import { useSpatialTilt } from '@/effects/useSpatialTilt';
 import { useCareerWorkspaceStore } from '@/stores/careerWorkspace';
 
 defineEmits<{ inspectResume: [] }>();
 
 const store = useCareerWorkspaceStore();
+const shellEl = ref<HTMLElement | null>(null);
 const listEl = ref<HTMLElement | null>(null);
+
+useSpatialTilt(shellEl, {
+  baseRotateY: 0,
+  maxTilt: 4.5,
+  disabled: () => store.reducedMotion,
+});
 const confirmOpen = ref(false);
 const previewSelectedId = ref('preview-fde');
 
@@ -205,24 +217,66 @@ watch(
   height: 100%;
   display: flex;
   align-items: center;
+  perspective: 1200px;
 }
 
 .glass-shell {
+  position: relative;
+  overflow: hidden;
   width: 100%;
   min-height: 460px;
   padding: 20px 20px 18px;
   border-radius: 28px;
-  border: 1.5px solid rgb(255 255 255 / 94%);
-  background: linear-gradient(160deg, rgb(255 255 255 / 84%) 0%, rgb(238 249 246 / 74%) 100%);
-  backdrop-filter: blur(24px) saturate(1.3);
+  border: 1.5px solid rgb(255 255 255 / 95%);
+  background: linear-gradient(160deg, rgb(255 255 255 / 86%) 0%, rgb(238 249 246 / 76%) 100%);
+  backdrop-filter: blur(26px) saturate(1.35);
   box-shadow:
-    0 28px 56px rgb(16 42 48 / 10%),
-    0 0 44px rgb(0 200 117 / 14%),
+    0 30px 60px rgb(16 42 48 / 11%),
+    0 0 48px rgb(0 200 117 / 16%),
     inset 0 1.5px 0 rgb(255 255 255 / 100%);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   gap: 14px;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.glass-glare {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 2;
+  opacity: var(--glare-opacity, 0);
+  background: radial-gradient(
+    360px circle at var(--glare-x, 50%) var(--glare-y, 20%),
+    rgb(255 255 255 / 55%) 0%,
+    rgb(216 247 233 / 22%) 36%,
+    transparent 70%
+  );
+  transition: opacity 260ms ease;
+}
+
+.match-bar-track {
+  height: 3px;
+  width: 100%;
+  border-radius: 999px;
+  background: rgb(16 42 48 / 6%);
+  overflow: hidden;
+}
+
+.match-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #9cf5ce, #00c875);
+  opacity: 0.55;
+  transition: opacity 200ms ease, width 400ms ease;
+}
+
+.career-card.selected .match-bar-fill {
+  opacity: 1;
 }
 
 .panel-header {
@@ -553,13 +607,18 @@ watch(
 .cta-sheen {
   position: absolute;
   inset: 0;
-  background: linear-gradient(110deg, transparent 22%, rgb(255 255 255 / 28%) 48%, transparent 72%);
+  background: linear-gradient(110deg, transparent 22%, rgb(255 255 255 / 32%) 48%, transparent 72%);
   transform: translateX(-120%);
-  transition: transform 650ms ease;
+  animation: cta-glint 4.2s ease-in-out infinite;
 }
 
-.start-cta.ready:hover .cta-sheen {
-  transform: translateX(120%);
+@keyframes cta-glint {
+  0%, 58% {
+    transform: translateX(-130%);
+  }
+  84%, 100% {
+    transform: translateX(130%);
+  }
 }
 
 .mode-footnote {

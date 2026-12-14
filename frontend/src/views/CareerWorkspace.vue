@@ -297,6 +297,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
+import gsap from 'gsap';
 import type { LiveJobOpportunity } from '@/api/careerStream';
 import type { StatFilterKey } from '@/components/career/ApplicationStats.vue';
 import ApplicationScene from '@/components/career/ApplicationScene.vue';
@@ -425,6 +426,27 @@ function onDocumentClick(event: MouseEvent) {
 onMounted(() => {
   window.addEventListener('keydown', onKeydown);
   window.addEventListener('click', onDocumentClick);
+
+  if (!store.reducedMotion) {
+    // Choreographed editorial entrance cascade on first load
+    gsap.from('.hero-launch', {
+      opacity: 0,
+      y: -16,
+      duration: 0.72,
+      ease: 'expo.out',
+      clearProps: 'transform,opacity',
+    });
+    gsap.from('.onboarding-grid > *', {
+      opacity: 0,
+      y: 26,
+      scale: 0.96,
+      duration: 0.85,
+      stagger: 0.09,
+      delay: 0.1,
+      ease: 'expo.out',
+      clearProps: 'transform,opacity',
+    });
+  }
 });
 
 onBeforeUnmount(() => {

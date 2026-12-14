@@ -1,6 +1,7 @@
 <template>
   <aside class="orbit-panel" :class="{ compact }" aria-label="AI 助手与招聘平台状态">
-    <div class="orbit-card">
+    <div ref="orbitCardEl" class="orbit-card">
+      <span class="glass-glare" aria-hidden="true" />
       <!-- Real Three.js 3D Porcelain AI Assistant Robot with Swirling Glass Ribbons -->
       <AiRobotCanvas :mood="botMood" />
 
@@ -55,13 +56,21 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import type { PlatformStatusItem } from '@/api/careerStream';
+import { useSpatialTilt } from '@/effects/useSpatialTilt';
 import { useCareerWorkspaceStore } from '@/stores/careerWorkspace';
 import AiRobotCanvas from './AiRobotCanvas.vue';
 
 defineProps<{ compact?: boolean }>();
 
 const store = useCareerWorkspaceStore();
+const orbitCardEl = ref<HTMLElement | null>(null);
 const pulsingPlatformId = ref('');
+
+useSpatialTilt(orbitCardEl, {
+  baseRotateY: -7,
+  maxTilt: 5.5,
+  disabled: () => store.reducedMotion,
+});
 let pulseTimer: number | undefined;
 
 const botMood = computed(() => {
@@ -150,31 +159,43 @@ watch(
 }
 
 .orbit-card {
+  position: relative;
+  overflow: hidden;
   width: 100%;
   min-height: 468px;
   padding: 16px 18px 18px;
   border-radius: 28px;
-  border: 1.5px solid rgb(255 255 255 / 92%);
-  background: linear-gradient(168deg, rgb(255 255 255 / 84%) 0%, rgb(238 248 247 / 72%) 100%);
-  backdrop-filter: blur(24px);
+  border: 1.5px solid rgb(255 255 255 / 94%);
+  background: linear-gradient(168deg, rgb(255 255 255 / 86%) 0%, rgb(238 248 247 / 74%) 100%);
+  backdrop-filter: blur(26px) saturate(1.35);
   box-shadow:
-    0 28px 54px rgb(16 42 48 / 10%),
-    0 0 36px rgb(0 200 117 / 10%),
-    inset 0 1.5px 0 rgb(255 255 255 / 98%);
+    0 30px 58px rgb(16 42 48 / 11%),
+    0 0 40px rgb(0 200 117 / 12%),
+    inset 0 1.5px 0 rgb(255 255 255 / 100%);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   gap: 12px;
   transform: rotateY(-7deg);
-  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 280ms ease;
+  transform-style: preserve-3d;
+  will-change: transform;
+  transition: box-shadow 280ms ease;
 }
 
-.orbit-card:hover {
-  transform: rotateY(-2deg) translateY(-3px);
-  box-shadow:
-    0 32px 60px rgb(16 42 48 / 12%),
-    0 0 42px rgb(0 200 117 / 16%),
-    inset 0 1.5px 0 rgb(255 255 255 / 98%);
+.glass-glare {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 2;
+  opacity: var(--glare-opacity, 0);
+  background: radial-gradient(
+    340px circle at var(--glare-x, 50%) var(--glare-y, 20%),
+    rgb(255 255 255 / 58%) 0%,
+    rgb(216 247 233 / 22%) 36%,
+    transparent 70%
+  );
+  transition: opacity 260ms ease;
 }
 
 .bot-stage {
