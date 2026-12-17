@@ -72,21 +72,13 @@
                 <i class="mdi mdi-motion-pause-outline" aria-hidden="true" />
                 {{ store.reducedMotion ? '恢复空间动效' : '减少动态效果' }}
               </button>
-              <button type="button" role="menuitem" @click="goClassic('/workspace')">
-                <i class="mdi mdi-view-dashboard-outline" aria-hidden="true" />
-                经典求职工作台
-              </button>
-              <button type="button" role="menuitem" @click="goClassic('/workspace?view=history')">
+              <button type="button" role="menuitem" @click="openRecordsDrawer('applied'); menuOpen = false">
                 <i class="mdi mdi-briefcase-clock-outline" aria-hidden="true" />
-                岗位库与历史记录
+                投递记录与回复
               </button>
-              <button type="button" role="menuitem" @click="goClassic('/workspace?view=assets&capability=resume')">
-                <i class="mdi mdi-file-document-edit-outline" aria-hidden="true" />
-                完整简历编辑器
-              </button>
-              <button type="button" role="menuitem" @click="goClassic('/workspace?view=assets&capability=settings')">
+              <button type="button" role="menuitem" @click="openModelDrawer">
                 <i class="mdi mdi-tune-variant" aria-hidden="true" />
-                模型与投递配置
+                模型服务配置
               </button>
               <button v-if="store.phase !== 'idle'" type="button" role="menuitem" class="danger" @click="store.resetSession(); menuOpen = false">
                 <i class="mdi mdi-restart" aria-hidden="true" />
@@ -206,8 +198,8 @@
             </div>
 
             <div class="drawer-foot-actions">
-              <button type="button" class="drawer-btn secondary" @click="goClassic('/workspace?view=assets&capability=resume')">
-                打开完整简历排版器
+              <button type="button" class="drawer-btn secondary" @click="closeDrawer">
+                取消
               </button>
               <button type="button" class="drawer-btn primary" @click="saveResumeTweaks">
                 保存微调
@@ -288,6 +280,11 @@
               </li>
             </ul>
           </div>
+
+          <!-- Model Provider Configuration -->
+          <div v-else-if="drawer === 'model'" class="drawer-body">
+            <ModelSettingsPanel />
+          </div>
         </aside>
       </div>
     </Transition>
@@ -296,13 +293,13 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { useRouter } from 'vue-router';
 import gsap from 'gsap';
 import type { LiveJobOpportunity } from '@/api/careerStream';
 import type { StatFilterKey } from '@/components/career/ApplicationStats.vue';
 import ApplicationScene from '@/components/career/ApplicationScene.vue';
 import CareerRecommendations from '@/components/career/CareerRecommendations.vue';
 import HeroLaunchStrip from '@/components/career/HeroLaunchStrip.vue';
+import ModelSettingsPanel from '@/components/career/ModelSettingsPanel.vue';
 import PlatformOrbit from '@/components/career/PlatformOrbit.vue';
 import ResumeChamber from '@/components/career/ResumeChamber.vue';
 import ResumePreview from '@/components/career/ResumePreview.vue';
@@ -310,11 +307,10 @@ import WorkflowTrack from '@/components/career/WorkflowTrack.vue';
 import SpatialStageCanvas from '@/effects/SpatialStageCanvas.vue';
 import { useCareerWorkspaceStore } from '@/stores/careerWorkspace';
 
-const router = useRouter();
 const store = useCareerWorkspaceStore();
 
 const menuOpen = ref(false);
-const drawer = ref<'resume' | 'job' | 'records' | 'notifications' | null>(null);
+const drawer = ref<'resume' | 'job' | 'records' | 'notifications' | 'model' | null>(null);
 const inspectedJob = ref<LiveJobOpportunity | null>(null);
 const recordFilter = ref<StatFilterKey>('applied');
 const editSummary = ref('');
@@ -332,6 +328,8 @@ const drawerTitle = computed(() => {
       return `投递记录（${store.mode === 'demo' ? '演示数据' : '真实任务'}）`;
     case 'notifications':
       return '实时消息与回复';
+    case 'model':
+      return '模型服务配置';
     default:
       return '';
   }
@@ -359,10 +357,9 @@ function toggleEngineMode() {
   store.setMode(store.mode === 'demo' ? 'live' : 'demo');
 }
 
-function goClassic(path: string) {
+function openModelDrawer() {
   menuOpen.value = false;
-  closeDrawer();
-  void router.push(path);
+  drawer.value = 'model';
 }
 
 function openResumeDrawer() {

@@ -6,10 +6,10 @@
 
 ## Architecture Decisions
 
-1. **全屏沉浸壳与经典工作台共存**
-   - 路由 `/` 标记 `meta: { immersive: true, public: true, title: 'NextMe AI' }`，在 `App.vue` 中直接渲染 `<router-view />` 而不包裹左侧 `AppShell` 侧边栏。
-   - `/workspace` 继续使用 `AppShell.vue`，保证既有岗位库、简历编辑器、模型配置和已有测试不受影响。
-   - NextMe AI 顶部右上角提供通知抽屉与用户菜单，可无缝跳转经典工作台、岗位库、简历编辑或切换「演示事件流 / 真实后端引擎」。
+1. **统一全屏沉浸式单空间架构**
+   - 路由 `/` 渲染全屏沉浸式 `CareerWorkspace.vue`，其余路径（含历史 `/workspace` 书签）统一重定向至 `/`；`App.vue` 直接渲染 `<router-view />`，不再保留 `AppShell` 左侧侧边栏。
+   - 彻底移除遗留的 `frontend/src/app/`、`frontend/src/features/`、`frontend/src/modules/`、`frontend/src/entities/`、`frontend/src/api/http.ts` 与 `frontend/src/views/NotFound.vue`。
+   - NextMe AI 顶部右上角提供引擎模式切换（演示事件流 / 真实后端引擎）、通知抽屉与用户菜单，所有次级能力（模型服务配置 `ModelSettingsPanel.vue`、简历微调、岗位详情、投递记录）均统一在液态玻璃侧边抽屉内完成。
 
 2. **WebGL 视觉层 + DOM 交互层混合方案**
    - `frontend/src/effects/spatialEngine.ts` + `SpatialStageCanvas.vue`：使用 Three.js 与自定义 GLSL Shader 绘制银白空间氛围光环、流动翡翠绿粒子能量束、爆发光波与投递光束；自动检测设备并发能力与 `prefers-reduced-motion` 调整像素比和粒子密度；WebGL 不可用时优雅回退至纯 CSS 氛围光效。
