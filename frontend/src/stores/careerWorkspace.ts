@@ -73,15 +73,11 @@ export const useCareerWorkspaceStore = defineStore('careerWorkspace', () => {
   const inputMode = ref<'upload' | 'quick'>('upload');
 
   const uploadedFileName = ref('');
-  const statusHint = ref('拖入简历，或填写岗位与年限即刻启动');
+  const uploadedResumeText = ref('');
+  const statusHint = ref('说一句求职意向与自我介绍，或拖入简历（可选）即刻启动');
   const optimizationProgress = ref(0);
 
-  const quickForm = ref({
-    targetRole: 'FDE 工程师',
-    yearsExperience: '3–8年',
-    city: '广州',
-    education: '大专+',
-  });
+  const naturalIntent = ref('');
 
   const profile = ref<CandidateSummary | null>(null);
   const resumeVersions = ref<TailoredResumeVersion[]>([]);
@@ -353,10 +349,13 @@ export const useCareerWorkspaceStore = defineStore('careerWorkspace', () => {
       }
     }
 
+    uploadedResumeText.value = rawText;
+
     await new Promise((resolve) => window.setTimeout(resolve, reducedMotion.value ? 120 : 600));
     await client.startIntake({
       sourceType: 'file',
       fileName: file.name,
+      naturalIntent: naturalIntent.value.trim() || undefined,
       rawText,
     });
   }
@@ -366,6 +365,10 @@ export const useCareerWorkspaceStore = defineStore('careerWorkspace', () => {
     scene.value = 'onboarding';
     phase.value = 'absorbing';
     uploadedFileName.value = '简历.pdf';
+    uploadedResumeText.value = '5年 Java 后端与 AI 应用开发经验，主导 LLM Agent 与高并发系统交付，期望广州 FDE 工程师或 AI 应用工程师，25-45K';
+    if (!naturalIntent.value.trim()) {
+      naturalIntent.value = uploadedResumeText.value;
+    }
     statusHint.value = '解析舱已开启，正在吸入示例简历…';
     triggerEffect('absorb');
 
@@ -373,31 +376,36 @@ export const useCareerWorkspaceStore = defineStore('careerWorkspace', () => {
     await client.startIntake({
       sourceType: 'file',
       fileName: '简历.pdf',
-      rawText: 'FDE 工程师 AI 应用工程师 高级 Java 开发 3-8年 广州',
+      naturalIntent: naturalIntent.value.trim(),
+      rawText: uploadedResumeText.value,
     });
   }
 
   async function submitQuickStart() {
-    const role = quickForm.value.targetRole.trim();
-    if (!role) {
-      errorState.value = { message: '请先输入你想投递的目标岗位', recoveryHint: '例如：FDE 工程师、AI 应用工程师、前端开发' };
+    const intent = naturalIntent.value.trim();
+    if (!intent && !uploadedFileName.value) {
+      errorState.value = {
+        message: '请用一句话介绍自己和求职意向，或拖入左侧简历（可选）',
+        recoveryHint: '例如：5年Java后端与AI应用开发经验，想在广州找AI应用工程师，25K+，不考虑外包',
+      };
       return;
     }
     errorState.value = null;
     scene.value = 'onboarding';
     phase.value = 'absorbing';
-    uploadedFileName.value = `${role} · ${quickForm.value.yearsExperience}`;
-    statusHint.value = '已接收目标岗位与年限，正在唤醒 AI 引擎…';
+    const displayLabel = uploadedFileName.value || (intent.length > 18 ? `${intent.slice(0, 18)}…` : intent);
+    if (!uploadedFileName.value) {
+      uploadedFileName.value = displayLabel;
+    }
+    statusHint.value = '已接收求职意向，正在自动判定岗位方向与年限区间…';
     triggerEffect('absorb');
 
     await new Promise((resolve) => window.setTimeout(resolve, reducedMotion.value ? 120 : 520));
     await client.startIntake({
-      sourceType: 'quick-start',
-      fileName: `${role}（${quickForm.value.yearsExperience}）`,
-      targetRole: role,
-      yearsExperience: quickForm.value.yearsExperience,
-      city: quickForm.value.city,
-      education: quickForm.value.education,
+      sourceType: uploadedResumeText.value ? 'file' : 'quick-start',
+      fileName: displayLabel,
+      naturalIntent: intent,
+      rawText: uploadedResumeText.value || undefined,
     });
   }
 
@@ -433,7 +441,7 @@ export const useCareerWorkspaceStore = defineStore('careerWorkspace', () => {
       resumeVersion: activeResumeVersion.value,
       enabledPlatformIds: enabledIds,
       greeting: customGreeting.value.trim() || activeResumeVersion.value.greetingDraft,
-      rawGoalText: `${activeCareer.value.city} ${activeCareer.value.title} ${activeCareer.value.experience}`,
+      rawGoalText: naturalIntent.value.trim() || `${activeCareer.value.city} ${activeCareer.value.title} ${activeCareer.value.experience}`,
       goalId: client.getLiveGoal()?.id ?? null,
     });
   }
@@ -470,7 +478,9 @@ export const useCareerWorkspaceStore = defineStore('careerWorkspace', () => {
     phase.value = 'idle';
     scene.value = 'onboarding';
     uploadedFileName.value = '';
-    statusHint.value = '拖入简历，或填写岗位与年限即刻启动';
+    uploadedResumeText.value = '';
+    naturalIntent.value = '';
+    statusHint.value = '说一句求职意向与自我介绍，或拖入简历（可选）即刻启动';
     optimizationProgress.value = 0;
     profile.value = null;
     resumeVersions.value = [];
@@ -503,9 +513,10 @@ export const useCareerWorkspaceStore = defineStore('careerWorkspace', () => {
     scene,
     inputMode,
     uploadedFileName,
+    uploadedResumeText,
+    naturalIntent,
     statusHint,
     optimizationProgress,
-    quickForm,
     profile,
     resumeVersions,
     recommendations,

@@ -1,5 +1,6 @@
 package getjobs.modules.recruitment.application;
 
+import getjobs.modules.recruitment.domain.ExperienceRangeResolver;
 import getjobs.modules.recruitment.domain.RecruitmentGoalConditions;
 import getjobs.modules.recruitment.spi.RecruitmentGoalInterpreter;
 import getjobs.modules.recruitment.domain.RecruitmentIntentCard;
@@ -36,8 +37,16 @@ public class RecruitmentGoalService {
         entity.setCities(conditions.cities());
         entity.setMinSalaryK(conditions.minSalaryK());
         entity.setMaxSalaryK(conditions.maxSalaryK());
-        entity.setMinExperienceYears(conditions.minExperienceYears());
-        entity.setMaxExperienceYears(conditions.maxExperienceYears());
+        var inferredExp = ExperienceRangeResolver.resolve(
+                conditions.additionalConditions() != null && conditions.additionalConditions().containsKey("intentCard")
+                        ? codec.read(conditions.additionalConditions().get("intentCard")) : null,
+                normalized);
+        entity.setMinExperienceYears(conditions.minExperienceYears() != null
+                ? conditions.minExperienceYears()
+                : inferredExp.map(ExperienceRangeResolver.ExperienceRange::minYears).orElse(null));
+        entity.setMaxExperienceYears(conditions.maxExperienceYears() != null
+                ? conditions.maxExperienceYears()
+                : inferredExp.map(ExperienceRangeResolver.ExperienceRange::maxYears).orElse(null));
         entity.setIndustries(conditions.industries());
         entity.setSkills(conditions.skills());
         entity.setExcludedKeywords(conditions.excludedKeywords());
@@ -62,6 +71,9 @@ public class RecruitmentGoalService {
         entity.setRawGoal(source.getRawGoal());
         entity.setSummary(card.summary());
         entity.setKeywords(card.searchTerms());
+        var inferredExp = ExperienceRangeResolver.resolve(card, source.getRawGoal());
+        entity.setMinExperienceYears(inferredExp.map(ExperienceRangeResolver.ExperienceRange::minYears).orElse(source.getMinExperienceYears()));
+        entity.setMaxExperienceYears(inferredExp.map(ExperienceRangeResolver.ExperienceRange::maxYears).orElse(source.getMaxExperienceYears()));
         entity.setAdditionalConditions(java.util.Map.of("intentCard", codec.write(card),
                 "intentStatus", "confirmed", "sourceId", sourceId.toString()));
         entity.setInterpreterVersion(interpreter.version());

@@ -1,6 +1,7 @@
 package getjobs.modules.recruitment.application;
 
 import getjobs.modules.recruitment.browser.BrowserSearch;
+import getjobs.modules.recruitment.domain.ExperienceRangeResolver;
 import getjobs.modules.recruitment.domain.RecruitmentGoalConditions;
 import getjobs.modules.recruitment.domain.RecruitmentPlatformId;
 import org.springframework.stereotype.Service;
@@ -28,8 +29,18 @@ public class RecruitmentSearchPlanService {
         List<String> regions = region != null && "specified".equals(region.state())
                 && !"exclude".equals(region.strength())
                 ? region.value().stream().map(String::trim).distinct().toList() : List.of();
+        var inferredExp = ExperienceRangeResolver.resolve(card, entity.getRawGoal());
+        Integer minExp = entity.getMinExperienceYears() != null
+                ? entity.getMinExperienceYears()
+                : inferredExp.map(ExperienceRangeResolver.ExperienceRange::minYears).orElse(null);
+        Integer maxExp = entity.getMaxExperienceYears() != null
+                ? entity.getMaxExperienceYears()
+                : inferredExp.map(ExperienceRangeResolver.ExperienceRange::maxYears).orElse(null);
+        if (minExp != null || maxExp != null) {
+            context.put("experienceRange", ExperienceRangeResolver.ExperienceRange.of(minExp, maxExp).label());
+        }
         var conditions = new RecruitmentGoalConditions(card.summary(), card.searchTerms(), regions,
-                null, null, null, null, List.of(), List.of(), List.of(), List.of(), null, context);
+                null, null, minExp, maxExp, List.of(), List.of(), List.of(), List.of(), null, context);
         List<String> searchRegions = regions.isEmpty() ? List.of("") : regions;
         List<BrowserSearch> searches = searchRegions.stream().flatMap(name -> card.searchTerms().stream()
                 .map(term -> new BrowserSearch(term, "", name))).toList();

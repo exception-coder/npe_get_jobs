@@ -104,7 +104,7 @@ const statusLabel = computed(() => {
   if (store.phase === 'optimizing') return `数据重塑 ${store.optimizationProgress}%`;
   if (store.hasResumeReady) return `已放入 · ${displayFileName.value}`;
   if (isDragging.value) return '松开即可吸入解析舱';
-  return '点击或拖入简历';
+  return '点击或拖入简历（可选）';
 });
 
 function openFilePicker() {

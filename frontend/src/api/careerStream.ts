@@ -17,6 +17,7 @@ export type StreamMode = 'demo' | 'live';
 export interface IntakePayload {
   sourceType: 'file' | 'quick-start';
   fileName: string;
+  naturalIntent?: string;
   rawText?: string;
   targetRole?: string;
   yearsExperience?: string;
@@ -144,27 +145,61 @@ function nowTimeLabel(): string {
   return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}:${String(date.getSeconds()).padStart(2, '0')}`;
 }
 
+function inferExperienceLabel(text: string): string {
+  const normalized = text.trim();
+  const rangeMatch = normalized.match(/(\d{1,2})\s*[-~～至到–—]\s*(\d{1,2})\s*年/);
+  if (rangeMatch) {
+    const min = Number(rangeMatch[1]);
+    const max = Number(rangeMatch[2]);
+    if (min <= max && max <= 40) return min === 0 && max <= 1 ? '应届/1年以内' : `${min}–${max}年`;
+  }
+  const plusMatch = normalized.match(/(\d{1,2})\s*\+?\s*年\s*(?:以上|及以上|\+)/);
+  if (plusMatch) {
+    return `${Number(plusMatch[1])}年以上`;
+  }
+  if (/应届|在校|实习|1年以内/.test(normalized)) {
+    return '应届/1年以内';
+  }
+  const singleMatch = normalized.match(/(\d{1,2})\s*年/);
+  if (singleMatch) {
+    const yrs = Number(singleMatch[1]);
+    if (yrs < 1) return '应届/1年以内';
+    if (yrs < 3) return '1–3年';
+    if (yrs < 5) return '3–5年';
+    if (yrs < 10) return '5–10年';
+    return '10年以上';
+  }
+  return '经验不限';
+}
+
+function formatGoalExperience(min?: number | null, max?: number | null, fallbackText = ''): string {
+  if (min != null && max != null) {
+    return min === 0 && max <= 1 ? '应届/1年以内' : `${min}–${max}年`;
+  }
+  if (min != null) return `${min}年以上`;
+  if (max != null) return `${max}年以内`;
+  return inferExperienceLabel(fallbackText);
+}
+
 function inferProfileAndTracks(payload: IntakePayload): {
   profile: CandidateSummary;
   recommendations: RecommendedCareer[];
   versions: TailoredResumeVersion[];
 } {
-  const text = `${payload.targetRole ?? ''} ${payload.rawText ?? ''} ${payload.fileName}`.trim();
+  const text = `${payload.naturalIntent ?? ''} ${payload.targetRole ?? ''} ${payload.rawText ?? ''} ${payload.fileName}`.trim();
   const normalized = text.toLowerCase();
-  const years = payload.yearsExperience?.trim() || (
-    /3\s*[-–~到]\s*8\s*年/.test(text) ? '3–8年' :
-    /([5-9]|10)\s*年以上/.test(text) ? '5年以上' :
-    /[1-3]\s*年/.test(text) ? '1–3年' : '3–8年'
-  );
+  const years = payload.yearsExperience?.trim() || inferExperienceLabel(text);
   const city = payload.city?.trim() || (
     text.includes('上海') ? '上海' :
     text.includes('北京') ? '北京' :
     text.includes('深圳') ? '深圳' :
-    text.includes('杭州') ? '杭州' : '广州'
+    text.includes('杭州') ? '杭州' :
+    text.includes('成都') ? '成都' : '广州'
   );
   const education = payload.education?.trim() || (
+    text.includes('博士') ? '博士' :
     text.includes('硕士') || text.includes('研究生') ? '硕士' :
-    text.includes('本科') ? '本科+' : '大专+'
+    text.includes('本科') ? '本科+' : '学历不限'
   );
 
   const customRole = payload.targetRole?.trim();
@@ -722,17 +757,24 @@ class LiveCareerStreamClient implements CareerStreamClient {
 
   async startIntake(payload: IntakePayload): Promise<void> {
     this.stopAll();
-    const rawGoal = payload.sourceType === 'quick-start'
-      ? `${payload.city || '全国'} ${payload.targetRole || 'Java 工程师'}，${payload.yearsExperience || '3-8年'}工作经验，${payload.education || '本科'}`
-      : `根据简历「${payload.fileName}」寻找匹配岗位：${(payload.rawText || payload.targetRole || payload.fileName).slice(0, 600)}`;
+    const parts: string[] = [];
+    if (payload.naturalIntent?.trim()) {
+      parts.push(payload.naturalIntent.trim());
+    }
+    if (payload.rawText?.trim()) {
+      parts.push(`附简历内容（${payload.fileName}）：${payload.rawText.trim().slice(0, 2000)}`);
+    } else if (payload.sourceType === 'file' && payload.fileName) {
+      parts.push(`附简历文件：${payload.fileName}`);
+    }
+    const rawGoal = parts.join('\n\n') || payload.fileName || 'AI 应用工程师';
 
     this.emit({
       type: 'resume.parsing',
-      payload: { fileName: payload.fileName, sourceType: payload.sourceType, hint: '正在连接后端 AI 服务解析求职意向…' },
+      payload: { fileName: payload.fileName, sourceType: payload.sourceType, hint: '正在连接后端 AI 服务解析求职意向与年限区间…' },
     });
 
     try {
-      this.emit({ type: 'resume.optimizing', payload: { progress: 45, message: '正在调用后端模型生成结构化求职意向卡…' } });
+      this.emit({ type: 'resume.optimizing', payload: { progress: 45, message: '正在调用后端模型判定岗位方向与检索年限区间…' } });
       const goal = await interpretRecruitmentGoal(rawGoal);
       this.currentGoal = goal;
 
@@ -744,7 +786,7 @@ class LiveCareerStreamClient implements CareerStreamClient {
       const salary = goal.minSalaryK || goal.maxSalaryK
         ? `${goal.minSalaryK ?? 15}–${goal.maxSalaryK ?? 35}K`
         : '面议 / 按意向';
-      const experience = payload.yearsExperience || (goal.minExperienceYears ? `${goal.minExperienceYears}年以上` : '经验不限');
+      const experience = formatGoalExperience(goal.minExperienceYears, goal.maxExperienceYears, rawGoal);
       const education = payload.education || '学历不限';
 
       const recommendations: RecommendedCareer[] = positions.slice(0, 3).map((pos, index) => ({
@@ -800,7 +842,7 @@ class LiveCareerStreamClient implements CareerStreamClient {
         type: 'task.failed',
         payload: {
           message: err instanceof Error ? err.message : '连接后端 AI 解析服务失败',
-          recoveryHint: '请先在右上角「高级工作台 → 模型服务」中配置 API Key，或切换为「演示事件流」体验完整动画闭环。',
+          recoveryHint: '请先在右上角头像菜单 →「模型服务配置」中粘贴 API Key 自动接入，或切换为「演示事件流」体验完整动画闭环。',
         },
       });
     }
@@ -856,7 +898,7 @@ class LiveCareerStreamClient implements CareerStreamClient {
             type: 'task.failed',
             payload: {
               message: snapshot.error || '真实任务受阻，请检查平台登录状态',
-              recoveryHint: snapshot.recoveryAction || '请前往经典工作台完成 BOSS直聘扫码登录后重试。',
+              recoveryHint: snapshot.recoveryAction || '请确认本机浏览器已完成 BOSS直聘扫码登录后重试。',
             },
           });
           return;
