@@ -1,7 +1,7 @@
 package getjobs.modules.getjobs.service.impl;
 
-import getjobs.repository.entity.ConfigEntity;
-import getjobs.repository.ConfigRepository;
+import getjobs.infrastructure.persistence.entity.ConfigEntity;
+import getjobs.infrastructure.persistence.ConfigRepository;
 import getjobs.modules.getjobs.service.ConfigService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

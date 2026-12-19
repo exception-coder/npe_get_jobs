@@ -4,10 +4,13 @@ import getjobs.modules.recruitment.domain.RecruitmentGoalConditions;
 import getjobs.modules.recruitment.spi.RecruitmentGoalInterpreter;
 import getjobs.modules.recruitment.domain.RecruitmentIntentCard;
 import getjobs.modules.recruitment.spi.RecruitmentIntentSerialization;
-import getjobs.repository.RecruitmentGoalRepository;
-import getjobs.repository.entity.RecruitmentGoalEntity;
+import getjobs.infrastructure.persistence.RecruitmentGoalRepository;
+import getjobs.infrastructure.persistence.entity.RecruitmentGoalEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.Map;
 
 /** Creates immutable goal versions and maintains one active platform-neutral goal. */
 @Service
@@ -91,6 +94,44 @@ public class RecruitmentGoalService {
 
     public RecruitmentGoalEntity active() {
         return repository.findFirstByActiveTrueOrderByIdDesc().orElse(null);
+    }
+
+    public RecruitmentGoalView interpretAndActivateView(String rawGoal) {
+        return toView(interpretAndActivate(rawGoal));
+    }
+
+    public RecruitmentGoalView activeView() {
+        RecruitmentGoalEntity active = active();
+        return active == null ? null : toView(active);
+    }
+
+    @Transactional
+    public RecruitmentGoalView confirmView(Long sourceId, RecruitmentIntentCard card) {
+        return toView(confirm(sourceId, card));
+    }
+
+    public RecruitmentGoalView toView(RecruitmentGoalEntity entity) {
+        return new RecruitmentGoalView(
+                entity.getId(),
+                entity.getRawGoal(),
+                entity.getSummary(),
+                entity.getKeywords() == null ? List.of() : entity.getKeywords(),
+                entity.getCities() == null ? List.of() : entity.getCities(),
+                entity.getMinSalaryK(),
+                entity.getMaxSalaryK(),
+                entity.getMinExperienceYears(),
+                entity.getMaxExperienceYears(),
+                entity.getIndustries() == null ? List.of() : entity.getIndustries(),
+                entity.getSkills() == null ? List.of() : entity.getSkills(),
+                entity.getExcludedKeywords() == null ? List.of() : entity.getExcludedKeywords(),
+                entity.getPreferredCompanyTypes() == null ? List.of() : entity.getPreferredCompanyTypes(),
+                entity.getJobType(),
+                entity.getAdditionalConditions() == null ? Map.of() : entity.getAdditionalConditions(),
+                entity.getInterpreterVersion(),
+                Boolean.TRUE.equals(entity.getActive()),
+                card(entity),
+                confirmed(entity)
+        );
     }
 
     private String requireGoal(String rawGoal) {

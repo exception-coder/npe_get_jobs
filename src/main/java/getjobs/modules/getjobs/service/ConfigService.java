@@ -1,6 +1,6 @@
 package getjobs.modules.getjobs.service;
 
-import getjobs.repository.entity.ConfigEntity;
+import getjobs.infrastructure.persistence.entity.ConfigEntity;
 
 public interface ConfigService {
 

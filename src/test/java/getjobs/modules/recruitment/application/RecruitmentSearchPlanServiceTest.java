@@ -3,8 +3,8 @@ package getjobs.modules.recruitment.application;
 import getjobs.modules.getjobs.service.ConfigService;
 import getjobs.modules.recruitment.domain.RecruitmentPlatformId;
 import getjobs.modules.recruitment.domain.RecruitmentIntentCard;
-import getjobs.repository.UserProfileRepository;
-import getjobs.repository.entity.RecruitmentGoalEntity;
+import getjobs.infrastructure.persistence.UserProfileRepository;
+import getjobs.infrastructure.persistence.entity.RecruitmentGoalEntity;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

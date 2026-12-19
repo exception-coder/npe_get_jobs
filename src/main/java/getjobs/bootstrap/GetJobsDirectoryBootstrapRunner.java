@@ -1,8 +1,8 @@
 package getjobs.bootstrap;
 
 import getjobs.infrastructure.ai.config.DeepseekConfigRefreshService;
-import getjobs.repository.JobRepository;
-import getjobs.repository.entity.JobEntity;
+import getjobs.infrastructure.persistence.JobRepository;
+import getjobs.infrastructure.persistence.entity.JobEntity;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;

@@ -40,12 +40,10 @@ import java.util.Map;
 @Configuration
 @EnableTransactionManagement
 @EntityScan(basePackages = {
-        "getjobs.repository.entity",
-        "getjobs.modules.resume.domain"
+        "getjobs.infrastructure.persistence.entity"
 })
 @EnableJpaRepositories(basePackages = {
-        "getjobs.repository",
-        "getjobs.modules.resume.repository"
+        "getjobs.infrastructure.persistence"
 }, entityManagerFactoryRef = "entityManagerFactory", transactionManagerRef = "transactionManager")
 public class PrimaryDataSourceConfig {
 
@@ -137,9 +135,7 @@ public class PrimaryDataSourceConfig {
 
         LocalContainerEntityManagerFactoryBean factoryBean = new LocalContainerEntityManagerFactoryBean();
         factoryBean.setDataSource(dataSource);
-        factoryBean.setPackagesToScan(
-                "getjobs.repository.entity",
-                "getjobs.modules.resume.domain");
+        factoryBean.setPackagesToScan("getjobs.infrastructure.persistence.entity");
         factoryBean.setPersistenceUnitName("primary");
         factoryBean.setPersistenceProviderClass(HibernatePersistenceProvider.class);
         factoryBean.getJpaPropertyMap().putAll(properties);
@@ -153,8 +149,7 @@ public class PrimaryDataSourceConfig {
         }
         log.info("持久化单元: primary");
         log.info("扫描包路径:");
-        log.info("  - getjobs.repository.entity");
-        log.info("  - getjobs.modules.resume.domain");
+        log.info("  - getjobs.infrastructure.persistence.entity");
         log.info("═══════════════════════════════════════════════════════════");
 
         return factoryBean;

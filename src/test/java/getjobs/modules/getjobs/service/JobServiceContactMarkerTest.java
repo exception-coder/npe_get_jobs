@@ -1,6 +1,6 @@
 package getjobs.modules.getjobs.service;
 
-import getjobs.repository.JobRepository;
+import getjobs.infrastructure.persistence.JobRepository;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;

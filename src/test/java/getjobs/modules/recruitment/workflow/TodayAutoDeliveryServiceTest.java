@@ -3,7 +3,7 @@ package getjobs.modules.recruitment.workflow;
 import getjobs.modules.recruitment.application.*;
 import getjobs.modules.recruitment.browser.BrowserContactPreparationResult;
 import getjobs.modules.recruitment.domain.*;
-import getjobs.repository.entity.RecruitmentGoalEntity;
+import getjobs.infrastructure.persistence.entity.RecruitmentGoalEntity;
 import org.junit.jupiter.api.Test;
 import java.time.Instant;
 import java.util.List;

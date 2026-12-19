@@ -4,9 +4,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import getjobs.common.dto.UserProfileDTO;
 import getjobs.infrastructure.ai.config.DeepseekConfigRefreshService;
 import getjobs.infrastructure.ai.enums.AiPlatform;
-import getjobs.modules.ai.job_skill.service.JobSkillAnalysisAsyncService;
-import getjobs.repository.UserProfileRepository;
-import getjobs.repository.entity.UserProfile;
+import getjobs.infrastructure.persistence.UserProfileRepository;
+import getjobs.infrastructure.persistence.entity.UserProfile;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -30,7 +29,6 @@ public class CommonConfigService {
 
     private final UserProfileRepository userProfileRepository;
     private final ObjectMapper objectMapper;
-    private final JobSkillAnalysisAsyncService jobSkillAnalysisAsyncService;
     private final DeepseekConfigRefreshService deepseekConfigRefreshService;
 
     @Transactional
@@ -42,7 +40,6 @@ public class CommonConfigService {
         applyConfigUpdates(userProfile, configData);
 
         UserProfile saved = userProfileRepository.save(userProfile);
-        jobSkillAnalysisAsyncService.analyzeJobSkillAsync(saved.getId());
 
         Map<String, Object> response = new HashMap<>();
         response.put("success", true);

@@ -1,7 +1,7 @@
 package getjobs.modules.recruitment.application;
 
-import getjobs.repository.UserProfileRepository;
-import getjobs.repository.entity.UserProfile;
+import getjobs.infrastructure.persistence.UserProfileRepository;
+import getjobs.infrastructure.persistence.entity.UserProfile;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;

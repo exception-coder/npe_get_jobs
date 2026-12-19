@@ -2,7 +2,7 @@ package getjobs.modules.recruitment.application;
 
 import getjobs.modules.recruitment.domain.ContactResult;
 import getjobs.modules.recruitment.domain.RecruitmentJob;
-import getjobs.repository.JobRepository;
+import getjobs.infrastructure.persistence.JobRepository;
 import org.junit.jupiter.api.Test;
 import java.time.LocalDateTime;
 import java.util.List;

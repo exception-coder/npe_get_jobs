@@ -25,24 +25,22 @@ src/main/java/getjobs/
 │   ├── dto/
 │   └── enums/
 ├── infrastructure/                    # 技术基础设施（不含业务决策）
-│   ├── ai/                            # LLM 客户端、模型配置与提示词模板渲染
+│   ├── ai/                            # LLM 客户端与模型配置
 │   ├── config/                        # Spring WebMvc / Async 等运行时装配
 │   ├── datasource/                    # 主数据源装配
+│   ├── persistence/                   # JPA 仓储与持久化实体
+│   │   └── entity/
 │   └── webclient/                     # 外部 HTTP 客户端与代理配置
-├── repository/                        # 持久化端口与 JPA 实体
-│   └── entity/
 └── modules/                           # 业务能力模块（按需创建子包，不建空层）
     ├── recruitment/                   # 招聘自动化核心领域（DDD-lite）
     │   ├── web/                       # HTTP 协议入口
-    │   ├── application/               # 用例编排与事务边界
+    │   ├── application/               # 用例编排、视图映射与事务边界
     │   ├── workflow/                  # 自动投递与工作流状态机
     │   ├── domain/                    # 领域模型、值对象与规则
     │   ├── spi/                       # 平台插件与能力端口
     │   ├── platform/                  # Boss / 51job / 智联 / 猎聘适配插件
     │   ├── browser/                   # Patchright 浏览器自动化端口与客户端
     │   └── infrastructure/ai/         # 意向解析与岗位匹配 AI 适配
-    ├── ai/                            # AI 专项能力（company / job / job_skill）
-    ├── resume/                        # 简历结构化管理
     └── getjobs/                       # 职位台账与公共配置能力（web / service）
 ```
 
@@ -53,7 +51,7 @@ src/main/java/getjobs/
 | **Web / Controller** | `modules/*/web/` | HTTP 协议适配、参数绑定与格式校验、调用本模块 Service、返回响应 | 承载业务规则、挂 `@Transactional`、直接注入或调用 `*Repository`、跨层拼装持久化逻辑 |
 | **Application / Service** | `modules/*/application/`、`modules/*/service/`、`modules/*/workflow/` | 用例编排、本地事务边界、调用领域模型/仓储、协调异步任务 | 将外部网络调用放进本地数据库事务、在单一 Service 中混合无关业务域 |
 | **Domain** | `modules/*/domain/`、`modules/*/spi/` | 核心业务规则、不变量、领域值对象与端口定义 | 依赖 HTTP/Servlet、框架 Web DTO 或具体基础设施客户端 |
-| **Infrastructure / Repository** | `infrastructure/`、`repository/` | DB 持久化、LLM/HTTP 客户端、浏览器自动化、运行时装配 | 承载业务决策或跨领域编排 |
+| **Infrastructure / Persistence** | `infrastructure/`（含 `infrastructure/persistence/`） | DB 持久化、LLM/HTTP 客户端、浏览器自动化、运行时装配 | 承载业务决策或跨领域编排 |
 
 ## 三、Java 编码与 Spring 装配底线
 

@@ -1,7 +1,7 @@
 package getjobs.modules.getjobs.web;
 
 import getjobs.modules.getjobs.service.JobService;
-import getjobs.repository.entity.JobEntity;
+import getjobs.infrastructure.persistence.entity.JobEntity;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.web.bind.annotation.GetMapping;

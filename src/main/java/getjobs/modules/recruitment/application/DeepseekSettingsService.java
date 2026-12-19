@@ -1,8 +1,8 @@
 package getjobs.modules.recruitment.application;
 
 import getjobs.infrastructure.ai.config.DeepseekConfigRefreshService;
-import getjobs.repository.UserProfileRepository;
-import getjobs.repository.entity.UserProfile;
+import getjobs.infrastructure.persistence.UserProfileRepository;
+import getjobs.infrastructure.persistence.entity.UserProfile;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.core.env.Environment;

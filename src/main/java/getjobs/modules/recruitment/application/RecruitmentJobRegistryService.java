@@ -2,8 +2,8 @@ package getjobs.modules.recruitment.application;
 
 import getjobs.common.enums.JobStatusEnum;
 import getjobs.modules.recruitment.domain.RecruitmentJob;
-import getjobs.repository.JobRepository;
-import getjobs.repository.entity.JobEntity;
+import getjobs.infrastructure.persistence.JobRepository;
+import getjobs.infrastructure.persistence.entity.JobEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 

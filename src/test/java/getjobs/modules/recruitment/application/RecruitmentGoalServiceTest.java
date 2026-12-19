@@ -2,8 +2,8 @@ package getjobs.modules.recruitment.application;
 
 import getjobs.modules.recruitment.domain.RecruitmentGoalConditions;
 import getjobs.modules.recruitment.spi.RecruitmentGoalInterpreter;
-import getjobs.repository.RecruitmentGoalRepository;
-import getjobs.repository.entity.RecruitmentGoalEntity;
+import getjobs.infrastructure.persistence.RecruitmentGoalRepository;
+import getjobs.infrastructure.persistence.entity.RecruitmentGoalEntity;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;

@@ -5,8 +5,8 @@ import getjobs.modules.recruitment.domain.IntentMatchResult;
 import getjobs.modules.recruitment.domain.RecruitmentGoalConditions;
 import getjobs.modules.recruitment.domain.RecruitmentJob;
 import getjobs.modules.recruitment.infrastructure.ai.RecruitmentIntentCodec;
-import getjobs.repository.RecruitmentIntentMatchRepository;
-import getjobs.repository.entity.RecruitmentIntentMatchEntity;
+import getjobs.infrastructure.persistence.RecruitmentIntentMatchRepository;
+import getjobs.infrastructure.persistence.entity.RecruitmentIntentMatchEntity;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

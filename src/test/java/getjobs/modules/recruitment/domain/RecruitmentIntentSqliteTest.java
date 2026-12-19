@@ -2,8 +2,8 @@ package getjobs.modules.recruitment.domain;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import getjobs.modules.recruitment.infrastructure.ai.RecruitmentIntentCodec;
-import getjobs.repository.entity.RecruitmentGoalEntity;
-import getjobs.repository.entity.RecruitmentIntentMatchEntity;
+import getjobs.infrastructure.persistence.entity.RecruitmentGoalEntity;
+import getjobs.infrastructure.persistence.entity.RecruitmentIntentMatchEntity;
 import org.hibernate.cfg.Configuration;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
