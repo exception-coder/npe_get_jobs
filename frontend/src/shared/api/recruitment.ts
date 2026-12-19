@@ -154,6 +154,40 @@ export function saveDeepseekSettings(apiKey: string, model: string, profile?: {p
 
 export interface ModelConnectionInput { provider: string; baseUrl: string; apiKey: string; model: string }
 export interface ModelDiagnosis { ok: boolean; field: 'baseUrl' | 'apiKey' | 'model' | 'service' | null; message: string; models: string[] }
+export interface ModelProviderPreset {
+  id: string;
+  name: string;
+  storageProvider: 'deepseek' | 'custom';
+  baseUrl: string;
+  defaultModel: string;
+  preferredModels: string[];
+}
+export interface ModelAutoDetectResult {
+  ok: boolean;
+  provider: 'deepseek' | 'custom' | null;
+  providerId: string | null;
+  providerName: string | null;
+  baseUrl: string | null;
+  recommendedModel: string | null;
+  models: string[];
+  message: string;
+}
+
+export function loadModelProviderPresets(): Promise<ModelProviderPreset[]> {
+  return request('/api/recruitment/model-settings/providers');
+}
+
+export function autoDetectModelProvider(
+  apiKey: string,
+  baseUrl?: string,
+  signal?: AbortSignal,
+): Promise<ModelAutoDetectResult> {
+  return request('/api/recruitment/model-settings/auto-detect', {
+    method: 'POST',
+    body: JSON.stringify({ apiKey, baseUrl: baseUrl || undefined }),
+    signal,
+  });
+}
 
 export function discoverProviderModels(input: ModelConnectionInput, signal: AbortSignal): Promise<ModelDiagnosis> {
   return request('/api/recruitment/model-settings/models', { method: 'POST', body: JSON.stringify(input), signal });

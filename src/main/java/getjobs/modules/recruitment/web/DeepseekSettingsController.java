@@ -2,6 +2,7 @@ package getjobs.modules.recruitment.web;
 
 import getjobs.modules.recruitment.application.DeepseekSettingsService;
 import getjobs.modules.recruitment.application.ModelConnectionService;
+import getjobs.modules.recruitment.domain.ModelProviderCatalog;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -16,6 +17,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.net.InetAddress;
 import java.net.URI;
 import java.net.UnknownHostException;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
@@ -40,6 +42,18 @@ public class DeepseekSettingsController {
     @PutMapping
     public DeepseekSettingsService.Status save(@RequestBody Update request) {
         return settings.save(request.settingsUpdate());
+    }
+
+    @GetMapping("/providers")
+    public List<ModelProviderCatalog.ProviderPreset> providers() {
+        return ModelProviderCatalog.presets();
+    }
+
+    @PostMapping("/auto-detect")
+    public ModelConnectionService.AutoDetectResult autoDetect(
+            @RequestBody AutoDetectRequest body, HttpServletRequest request) {
+        requireLocalRequest(request);
+        return connection.autoDetect(body == null ? null : body.apiKey(), body == null ? null : body.baseUrl());
     }
 
     @PostMapping("/models")
@@ -98,6 +112,13 @@ public class DeepseekSettingsController {
         @Override
         public String toString() {
             return "Update[credentials=REDACTED]";
+        }
+    }
+
+    public record AutoDetectRequest(String apiKey, String baseUrl) {
+        @Override
+        public String toString() {
+            return "AutoDetectRequest[credentials=REDACTED]";
         }
     }
 }

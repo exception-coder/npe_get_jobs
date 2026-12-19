@@ -5,6 +5,7 @@ import com.sun.net.httpserver.HttpServer;
 import getjobs.infrastructure.ai.config.DeepseekConfigRefreshService;
 import getjobs.infrastructure.ai.llm.ModelEndpointClient;
 import getjobs.modules.recruitment.application.DeepseekSettingsService.SettingsUpdate;
+import getjobs.modules.recruitment.domain.ModelProviderCatalog;
 import getjobs.infrastructure.persistence.UserProfileRepository;
 import getjobs.infrastructure.persistence.entity.UserProfile;
 import org.junit.jupiter.api.AfterEach;
@@ -132,6 +133,37 @@ class ModelConnectionServiceTest {
 
         respond(200, "{\"choices\":[{\"finish_reason\":\"stop\",\"message\":{\"content\":\"plain text\"}}]}");
         assertThat(connection.test(input).message()).contains("未返回完整的 JSON");
+    }
+
+    @Test
+    void autoDetectsWorkingCandidateAndPicksRecommendedModel() {
+        respond(200, "{\"data\":[{\"id\":\"text-embedding-v3\"},{\"id\":\"qwen-plus\"},{\"id\":\"qwen-turbo\"}]}");
+        var badCandidate = new ModelProviderCatalog.ProviderPreset(
+                "bad", "无效服务", "custom", "http://127.0.0.1:1/v1", "bad-model", List.of("bad-model"));
+        var workingCandidate = new ModelProviderCatalog.ProviderPreset(
+                "qwen", "通义千问（百炼）", "custom", baseUrl, "qwen-plus", List.of("qwen-plus", "qwen-turbo"));
+
+        var detected = connection.autoDetectCandidates("sk-test-auto-key", List.of(badCandidate, workingCandidate));
+
+        assertThat(detected.ok()).isTrue();
+        assertThat(detected.provider()).isEqualTo("custom");
+        assertThat(detected.providerId()).isEqualTo("qwen");
+        assertThat(detected.providerName()).isEqualTo("通义千问（百炼）");
+        assertThat(detected.baseUrl()).isEqualTo(baseUrl);
+        assertThat(detected.recommendedModel()).isEqualTo("qwen-plus");
+        assertThat(detected.models()).containsExactly("qwen-plus", "qwen-turbo", "text-embedding-v3");
+        assertThat(detected.toString()).doesNotContain("sk-test-auto-key");
+    }
+
+    @Test
+    void autoDetectsExplicitBaseUrlDirectly() {
+        respond(200, "{\"data\":[{\"id\":\"custom-chat-v1\"}]}");
+        var detected = connection.autoDetect("sk-custom-key", baseUrl);
+
+        assertThat(detected.ok()).isTrue();
+        assertThat(detected.provider()).isEqualTo("custom");
+        assertThat(detected.baseUrl()).isEqualTo(baseUrl);
+        assertThat(detected.recommendedModel()).isEqualTo("custom-chat-v1");
     }
 
     private SettingsUpdate input(String key, String model) {

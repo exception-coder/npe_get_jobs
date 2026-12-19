@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import getjobs.infrastructure.ai.llm.ModelEndpointClient;
 import getjobs.infrastructure.ai.llm.ModelEndpointClient.Reply;
+import getjobs.modules.recruitment.domain.ModelProviderCatalog;
+import getjobs.modules.recruitment.domain.ModelProviderCatalog.ProviderPreset;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
@@ -12,6 +14,10 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 @Service
 public class ModelConnectionService {
@@ -32,20 +38,117 @@ public class ModelConnectionService {
         if (failure != null) {
             return failure;
         }
+        List<String> models = extractModelIds(reply.body(), target.apiKey());
+        if (models.isEmpty()) {
+            return message("baseUrl", "服务没有返回可选的模型 ID，可以手工填写后测试连接。");
+        }
+        return new Diagnosis(true, null, "已读取可选模型。", models);
+    }
+
+    /**
+     * 根据 API Key 自动推测常见服务商并并发探测可用模型；若显式传入 baseUrl 则直接探测该地址。
+     */
+    public AutoDetectResult autoDetect(String apiKey, String explicitBaseUrl) {
+        String normalizedKey = validateApiKey(apiKey);
+        if (explicitBaseUrl != null && !explicitBaseUrl.isBlank()) {
+            var target = settings.resolveProbeTarget(
+                    new DeepseekSettingsService.SettingsUpdate("custom", explicitBaseUrl, normalizedKey, ""));
+            ProviderPreset matched = ModelProviderCatalog.matchByBaseUrl(target.baseUrl()).orElse(null);
+            Reply reply = client.getModels(target.baseUrl(), target.apiKey());
+            Diagnosis failure = diagnoseFailure(reply, true);
+            if (failure != null) {
+                return AutoDetectResult.failure(failure.message());
+            }
+            List<String> models = extractModelIds(reply.body(), target.apiKey());
+            String recommended = ModelProviderCatalog.pickRecommendedModel(matched, models);
+            String storageProvider = matched != null ? matched.storageProvider() : "custom";
+            String providerId = matched != null ? matched.id() : "custom";
+            String providerName = matched != null ? matched.name() : "自定义兼容服务";
+            return new AutoDetectResult(true, storageProvider, providerId, providerName,
+                    target.baseUrl(), recommended, models,
+                    models.isEmpty() ? "已连接该服务，请填写模型 ID。" : "已自动识别并读取 " + models.size() + " 个可用模型。");
+        }
+        List<ProviderPreset> candidates = ModelProviderCatalog.candidatesForKey(normalizedKey);
+        return autoDetectCandidates(normalizedKey, candidates);
+    }
+
+    AutoDetectResult autoDetectCandidates(String apiKey, List<ProviderPreset> candidates) {
+        String normalizedKey = validateApiKey(apiKey);
+        if (candidates == null || candidates.isEmpty()) {
+            return AutoDetectResult.failure("请输入有效的 API Key。");
+        }
+        if (candidates.size() == 1) {
+            ProviderPreset preset = candidates.get(0);
+            AutoDetectResult single = probePreset(preset, normalizedKey);
+            return single != null ? single
+                    : AutoDetectResult.failure("未能连接推测服务商「" + preset.name() + "」，请核对 API Key 或在高级选项中指定 Base URL。");
+        }
+        ExecutorService pool = Executors.newFixedThreadPool(Math.min(candidates.size(), 5), runnable -> {
+            Thread thread = new Thread(runnable, "model-auto-detect");
+            thread.setDaemon(true);
+            return thread;
+        });
+        try {
+            List<CompletableFuture<AutoDetectResult>> futures = candidates.stream()
+                    .map(preset -> CompletableFuture.supplyAsync(() -> probePreset(preset, normalizedKey), pool))
+                    .toList();
+            for (CompletableFuture<AutoDetectResult> future : futures) {
+                try {
+                    AutoDetectResult result = future.get(8, TimeUnit.SECONDS);
+                    if (result != null && result.ok()) {
+                        futures.forEach(item -> item.cancel(true));
+                        return result;
+                    }
+                } catch (Exception ignored) {
+                    // Skip failed candidate and continue checking next priority provider
+                }
+            }
+            return AutoDetectResult.failure("未能自动识别该 API Key 对应的常见服务商，请检查密钥是否有效，或展开高级选项填写自定义 Base URL。");
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    private AutoDetectResult probePreset(ProviderPreset preset, String apiKey) {
+        Reply reply = client.getModels(preset.baseUrl(), apiKey);
+        if (reply.status() < 200 || reply.status() >= 300) {
+            return null;
+        }
+        List<String> models = extractModelIds(reply.body(), apiKey);
+        String recommended = ModelProviderCatalog.pickRecommendedModel(preset, models);
+        List<String> effectiveModels = models.isEmpty() ? preset.preferredModels() : models;
+        return new AutoDetectResult(
+                true,
+                preset.storageProvider(),
+                preset.id(),
+                preset.name(),
+                preset.baseUrl(),
+                recommended,
+                effectiveModels,
+                "已自动识别为 " + preset.name() + "，推荐模型：" + recommended
+        );
+    }
+
+    private List<String> extractModelIds(JsonNode body, String apiKey) {
         var models = new ArrayList<String>();
-        JsonNode data = reply.body().path("data");
+        JsonNode data = body.path("data");
         if (data.isArray()) {
             for (JsonNode item : data) {
                 String id = item.path("id").asText(null);
-                if (DeepseekSettingsService.isValidModel(id) && !id.equals(target.apiKey())) {
+                if (DeepseekSettingsService.isValidModel(id) && !id.equals(apiKey)) {
                     models.add(id);
                 }
             }
         }
-        if (models.isEmpty()) {
-            return message("baseUrl", "服务没有返回可选的模型 ID，可以手工填写后测试连接。");
+        return models.stream().distinct().sorted().toList();
+    }
+
+    private String validateApiKey(String apiKey) {
+        String key = apiKey == null ? "" : apiKey.trim();
+        if (key.isBlank() || key.length() > 512 || key.chars().anyMatch(ch -> ch < 33 || ch > 126)) {
+            throw new IllegalArgumentException("请输入有效的 API Key");
         }
-        return new Diagnosis(true, null, "已读取可选模型。", models.stream().distinct().sorted().toList());
+        return key;
     }
 
     public Diagnosis test(DeepseekSettingsService.SettingsUpdate input) {
@@ -114,4 +217,19 @@ public class ModelConnectionService {
     }
 
     public record Diagnosis(boolean ok, String field, String message, List<String> models) { }
+
+    public record AutoDetectResult(
+            boolean ok,
+            String provider,
+            String providerId,
+            String providerName,
+            String baseUrl,
+            String recommendedModel,
+            List<String> models,
+            String message
+    ) {
+        public static AutoDetectResult failure(String message) {
+            return new AutoDetectResult(false, null, null, null, null, null, List.of(), message);
+        }
+    }
 }

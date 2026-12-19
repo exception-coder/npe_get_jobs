@@ -29,9 +29,11 @@ class ModelDiagnosticsRequestTest {
 
         controller.models(update, request);
         controller.testConnection(update, request);
+        controller.autoDetect(new DeepseekSettingsController.AutoDetectRequest("sk-test", null), request);
 
         verify(connection).models(any());
         verify(connection).test(any());
+        verify(connection).autoDetect("sk-test", null);
     }
 
     @Test
@@ -48,6 +50,9 @@ class ModelDiagnosticsRequestTest {
                     ResponseStatusException.class, error -> org.assertj.core.api.Assertions.assertThat(error.getStatusCode())
                             .isEqualTo(HttpStatus.FORBIDDEN));
             assertThatThrownBy(() -> controller.testConnection(update, request)).isInstanceOf(ResponseStatusException.class);
+            assertThatThrownBy(() -> controller.autoDetect(
+                    new DeepseekSettingsController.AutoDetectRequest("sk-test", null), request))
+                    .isInstanceOf(ResponseStatusException.class);
         }
         verifyNoInteractions(connection);
     }
