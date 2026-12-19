@@ -18,7 +18,7 @@ When `openspec/config.yaml` contains real project context, every non-trivial beh
 
 ## Project-specific rules
 
-Keep project architecture, naming, build, test, deployment, data, and compatibility rules in this repository. Put substantial rationale in indexed documents and keep this file focused on mandatory rules and routing.
+Backend layering, package layout, and Java/Spring engineering rules follow the synced platform constitution in [`docs/development/backend-constitution.md`](docs/development/backend-constitution.md) (registered in `docs/INDEX.md`). Keep project architecture, naming, build, test, deployment, data, and compatibility rules in this repository. Put substantial rationale in indexed documents and keep this file focused on mandatory rules and routing.
 
 Do not copy team-wide rules, generated Graphify reports, OpenSpec artifacts, or external domain knowledge into a second project-local source of truth.
 

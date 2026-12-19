@@ -7,6 +7,7 @@
 | 文档 | 权威范围 | 状态 |
 |---|---|---|
 | [`ai-coding-architecture.md`](ai-coding-architecture.md) | AI 上下文职责、检索路由、事实边界和目录落位 | 稳定 |
+| [`development/backend-constitution.md`](development/backend-constitution.md) | 同步自中台的 AI-SOP 工程宪法、服务端分层包规范与 Java/Spring 底线 | 稳定 |
 
 ---
 

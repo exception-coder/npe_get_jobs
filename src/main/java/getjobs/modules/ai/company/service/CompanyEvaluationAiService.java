@@ -3,6 +3,8 @@ package getjobs.modules.ai.company.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import getjobs.modules.ai.company.assembler.CompanyEvaluationPromptAssembler;
 import getjobs.modules.ai.company.dto.CompanyEvaluationEvaluateResponse;
+import getjobs.modules.ai.company.dto.CompanyEvaluationListItem;
+import getjobs.modules.ai.company.dto.CompanyEvaluationPageResponse;
 import getjobs.modules.ai.company.dto.CompanyEvaluationResult;
 import getjobs.modules.ai.company.dto.RecommendationCode;
 import getjobs.infrastructure.ai.enums.AiPlatform;
@@ -12,12 +14,18 @@ import getjobs.repository.CompanyEvaluationRepository;
 import getjobs.repository.entity.CompanyEvaluationEntity;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * 公司求职风险评估 AI 服务
@@ -93,6 +101,72 @@ public class CompanyEvaluationAiService {
         log.debug("Raw AI response: {}", rawResponse);
 
         return new CompanyEvaluationEvaluateResponse(recordId, result);
+    }
+
+    /**
+     * 按 ID 列表逻辑删除评估记录
+     */
+    @Transactional
+    public int deleteByIds(List<Long> ids) {
+        return companyEvaluationRepository.markDeletedByIdIn(ids);
+    }
+
+    /**
+     * 逻辑删除全部评估记录
+     */
+    @Transactional
+    public int deleteAll() {
+        return companyEvaluationRepository.markDeletedAll();
+    }
+
+    /**
+     * 分页查询历史评估记录
+     */
+    public CompanyEvaluationPageResponse listRecords(int page, int size) {
+        int safePage = Math.max(page, 0);
+        int safeSize = (size <= 0 || size > 100) ? 20 : size;
+        Pageable pageable = PageRequest.of(safePage, safeSize);
+        Page<CompanyEvaluationEntity> entityPage = companyEvaluationRepository
+                .findAllByIsDeletedFalseOrderByCreatedAtDesc(pageable);
+        List<CompanyEvaluationListItem> items = entityPage.getContent().stream()
+                .map(this::toListItem)
+                .collect(Collectors.toList());
+        return new CompanyEvaluationPageResponse(
+                items,
+                entityPage.getTotalElements(),
+                entityPage.getTotalPages(),
+                entityPage.getNumber(),
+                entityPage.getSize()
+        );
+    }
+
+    public Map<String, List<String>> getExtraRules() {
+        return Map.of(
+                "deductions", assembler.getExtraDeductions(),
+                "bonuses", assembler.getExtraBonuses()
+        );
+    }
+
+    public void saveExtraRules(List<String> deductions, List<String> bonuses) {
+        assembler.setExtraDeductions(deductions != null ? deductions : List.of());
+        assembler.setExtraBonuses(bonuses != null ? bonuses : List.of());
+    }
+
+    private CompanyEvaluationListItem toListItem(CompanyEvaluationEntity entity) {
+        CompanyEvaluationResult result = null;
+        if (StringUtils.hasText(entity.getResultJson())) {
+            try {
+                result = objectMapper.readValue(entity.getResultJson(), CompanyEvaluationResult.class);
+            } catch (Exception ignored) {
+                // 解析失败时 result 为 null
+            }
+        }
+        return new CompanyEvaluationListItem(
+                entity.getId(),
+                entity.getCompanyInfo(),
+                result,
+                entity.getCreatedAt()
+        );
     }
 
     /**
